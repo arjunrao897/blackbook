@@ -28,6 +28,14 @@ Copy .env.example to .env.local for optional provider configuration. Rebuild aft
 - **Database** — With no DATABASE_URL, the server uses .data/books.sqlite. For Supabase, first run supabase.sql in a dedicated project using the table owner, then set DATABASE_URL on the server to the corresponding TLS connection. Ensure the server trusts the provider CA and the database owner can create tables. Never expose the session or workspace tables through a public API. Vercel requires a persistent remote database. The PostgreSQL path has not been exercised here.
 - **Chain** — NEXT_PUBLIC_BSC_RPC can override the public BNB Chain RPC. Use an endpoint appropriate for a browser. The [Hinkal API](https://hinkal.io/docs/hinkal-api-description-authentication) supports standard wallet-authorized operations without a partner secret.
 
+### Turnkey setup helper
+
+In the dedicated Blackbook organization, enable Auth Proxy under Embedded Wallets → Configuration, select email OTP and passkeys, and save. Use your actual origin and a stable relying-party domain. Email OTP is useful for checking access on a temporary preview before enrolling a passkey on a long-lived domain.
+
+Run `npm run turnkey -- PUBLIC_AUTH_PROXY_CONFIG_ID` with the public UUID from the dashboard. You can append the expected public organization UUID as a second argument to check it independently. The helper uses the [Wallet Kit configuration endpoint](https://docs.turnkey.com/api-reference/auth-proxy/wallet-kit-config) to look up the organization and check for enabled providers. It fills in .env.local and refuses to overwrite a different organization. Rebuild and restart, then confirm Blackbook opens the same empty wallet across two sign-ins. Never supply a private key, OTP, seed phrase or signing API secret to this helper.
+
+See the [BNB Chain test budget](MAINNET.md) before funding any wallet.
+
 ## Payment boundaries
 
 The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. The app reserves each row with a versioned write before submitting it. A pending row with no hash needs manual reconciliation. Never resend on an ambiguous failure. Refresh before initiating another payout. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).

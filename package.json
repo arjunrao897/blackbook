@@ -3,14 +3,15 @@
   "version": "1.0.0",
   "description": "Private USDT partner payouts for BNB Chain",
   "scripts": {
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts tests/*.test.mjs",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
     "ui": "node tests/workflows.mjs && node tests/visual.mjs",
     "auth": "node tests/auth.mjs",
-    "live-read": "node tests/browser-read.mjs"
+    "live-read": "node tests/browser-read.mjs",
+    "turnkey": "node scripts/turnkey.mjs"
   },
   "keywords": [],
   "dependencies": {
