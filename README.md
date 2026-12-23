@@ -1,0 +1,51 @@
+# Blackbook
+
+A business wallet for trading platforms that pay partners a share of trading fees. This standalone Next.js app targets the [Hinkal track](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon). It uses BNB Smart Chain mainnet (56) and BEP-20 USDT (18 decimals). The initial workspace contains fictional records. No real funds are required for the demo.
+
+## Run and test
+
+Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For a production build, run `npm run build` and `npm start`. Use localhost or HTTPS. The browser needs a secure context for passkeys and random UUIDs. Keep a single instance with a persistent disk for the default SQLite database.
+
+- `npm test` runs unit tests, including a mock relay. `npm run check` checks types.
+- With the app on localhost port 3000, run `npm run ui` for Chromium workflows and screenshots, followed by `npm run auth` for local server authentication and isolation. Set CHROME_PATH if Chromium is outside /usr/bin. Auth tests create random empty workspaces in your local test database.
+- Optional `npm run live-read` uses an ephemeral EVM test signer in Chromium, opens a real Hinkal session, requests a balance and fee quote, checks the insufficient funds guard, and disconnects. It refuses any transaction signature. `npx tsx tests/hinkal-read.ts` checks the same API from Node without the UI.
+
+## Demo walkthrough
+
+1. The Overview shows a private balance, cash flow and recent transactions. Use the eye to mask amounts on the dashboard. This is a display choice only. All demo records are stored in this browser.
+2. Open Payouts and inspect a commission. Five partners have unpaid commissions. Four can be paid. Harbor Labs is held. Open the review to see the exact set and fee estimate. Confirmation simulates settlement and updates the transaction history. Review a transaction to print an individual statement.
+3. Download the CSV template from Import fees. Supply a source and period. Rates are captured at import, using the current partner agreement. Each row computes (fees minus reversals) times rate, rounded down to cents per event. IDs are unique across the workspace. The whole import waits if any row fails validation.
+4. Partners lets you create IDs and commission rates. A changed wallet must be independently verified again. Verification is an operator attestation. There is no automated ownership proof.
+5. Create, print and manually reconcile invoices. Export transactions from the dashboard or filter before exporting in Transactions. Settings resets demo data only.
+
+## Live configuration
+
+Select Demo mode or open Wallet and choose Connect wallet. A supported injected EVM wallet works without Turnkey. The first signature signs in to this server. A second creates a read session with Hinkal. Reloading returns to the demo until the same wallet signs in again. This is a single-owner workspace. No production account or organization is included.
+
+Copy .env.example to .env.local for optional provider configuration. Rebuild after editing public variables.
+
+- **Embedded wallets** — In the [Turnkey dashboard](https://app.turnkey.com), configure a dedicated organization, enable Embedded Wallets Auth Proxy, add the actual app origin and passkey relying-party domain, enable desired sign-in options, and configure Ethereum account creation. Set NEXT_PUBLIC_ORGANIZATION_ID and NEXT_PUBLIC_AUTH_PROXY_CONFIG_ID. See the [provider guide](https://docs.turnkey.com/solutions/embedded-wallets/integration-guide/react/getting-started). Verify backup sign-in and recovery with zero funds before use. Keep private keys and API secrets out of browser variables.
+- **Database** — With no DATABASE_URL, the server uses .data/books.sqlite. For Supabase, first run supabase.sql in a dedicated project using the table owner, then set DATABASE_URL on the server to the corresponding TLS connection. Ensure the server trusts the provider CA and the database owner can create tables. Never expose the session or workspace tables through a public API. Vercel requires a persistent remote database. The PostgreSQL path has not been exercised here.
+- **Chain** — NEXT_PUBLIC_BSC_RPC can override the public BNB Chain RPC. Use an endpoint appropriate for a browser. The [Hinkal API](https://hinkal.io/docs/hinkal-api-description-authentication) supports standard wallet-authorized operations without a partner secret.
+
+## Payment boundaries
+
+The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. The app reserves each row with a versioned write before submitting it. A pending row with no hash needs manual reconciliation. Never resend on an ambiguous failure. Refresh before initiating another payout. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).
+
+A public deposit reveals its funding endpoint and amount. A deposit can require a separate USDT approval and BNB gas. A withdrawal reveals its recipient and amount. Private transfers shield the public link and amount, but timing, business records and endpoints can still disclose information. The app stores names, addresses, invoices, fee events and transaction records in the workspace database. Those records are readable by database administrators. Keep production records out of the demo and restrict exports.
+
+A live invoice defaults to a public address. A Hinkal receive address can be requested instead. Check the displayed expiry, screening and settlement fees before sharing. The QR contains only the address. Payment reconciliation is manual. The dashboard reflects recorded activity and excludes unrelated wallet history.
+
+## Before handling funds
+
+This build is an integration prototype. The live read path was tested with a temporary signer. Turnkey configuration, passkey recovery, hosted PostgreSQL, receive addresses and funded transactions still require verification. Test with two controlled wallets, record the fresh quote, explicitly approve the spending amount and gas, verify the recipient credit and reconnect both sides. No funds were moved during development.
+
+Before commercial operation add independent transaction simulation and deposit calldata verification, provider attestation checks, hardened authorization for multi-user approvals, audit logging, request throttling, tested recovery and backups, and a financial security review. Pending entries cannot be automatically reconciled after a lost relay response. Quote estimates round upward to cents. Only the flat relay fee is passed as an explicit fee amount. Verify final token deltas before relying on the accounting.
+
+## Submission
+
+The [track brief](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) requires a mainnet flow. The simulation and read-only checks do not satisfy that requirement. For a submission, include the live app, source repository, introductory X post and pitch video. Keep private amounts, full partner details and keys out of public artifacts.
+
+## Walkthrough
+
+With the server running on port 3000, run `node tests/walkthrough.mjs` to produce a captioned 50-second demo from Chromium captures. It uses the demo workspace, Playwright and FFmpeg with libx264. The video is written to test-results/blackbook.mp4. It illustrates simulated payouts.
