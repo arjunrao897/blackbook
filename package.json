@@ -11,7 +11,8 @@
     "ui": "node tests/workflows.mjs && node tests/visual.mjs",
     "auth": "node tests/auth.mjs",
     "live-read": "node tests/browser-read.mjs",
-    "turnkey": "node scripts/turnkey.mjs"
+    "turnkey": "node scripts/turnkey.mjs",
+    "ready": "node tests/ready.mjs"
   },
   "keywords": [],
   "dependencies": {

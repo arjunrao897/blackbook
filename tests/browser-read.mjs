@@ -1,6 +1,9 @@
 import { chromium } from "playwright-core";
 import { Wallet, getBytes, toUtf8String } from "ethers";
 import assert from "node:assert/strict";
+const base = new URL(
+  process.env.BLACKBOOK_TEST_ORIGIN || "http://localhost:3000",
+).origin;
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
   args: ["--no-sandbox"],
@@ -17,8 +20,13 @@ try {
     if (method === "personal_sign") {
       const text = toUtf8String(params[0]);
       assert.ok(
-        text.startsWith("Sign in to Blackbook at localhost:3000\n") ||
-          text.startsWith("Authorize Hinkal session\nSession ID: "),
+        text.startsWith(
+          "Sign in to Blackbook at " +
+            new URL(base).host +
+            "\nWallet: " +
+            signer.address +
+            "\n",
+        ) || text.startsWith("Authorize Hinkal session\nSession ID: "),
       );
       assert.ok(!text.includes("can also be used to submit transactions"));
       return signer.signMessage(getBytes(params[0]));
@@ -31,7 +39,7 @@ try {
   p.on("requestfailed", (req) =>
     console.log(new URL(req.url()).pathname, req.failure()?.errorText),
   );
-  await p.goto("http://localhost:3000");
+  await p.goto(base);
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   await click("Demo mode");
   await click("Connect browser wallet");

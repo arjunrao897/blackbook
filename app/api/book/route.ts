@@ -15,6 +15,8 @@ async function setup() {
   if (process.env.DATABASE_URL) {
     const db = postgres(process.env.DATABASE_URL, {
       max: 3,
+      connect_timeout: 8,
+      idle_timeout: 15,
       prepare: false,
       ssl: "verify-full",
     });
@@ -34,6 +36,33 @@ async function setup() {
     "CREATE TABLE IF NOT EXISTS bb_books (owner TEXT PRIMARY KEY, revision INTEGER NOT NULL, content TEXT NOT NULL)",
   );
   return run;
+}
+function database() {
+  if (!store)
+    store = setup().catch((error) => {
+      store = undefined;
+      throw error;
+    });
+  return store;
+}
+// No wallet records, credentials or organization identifiers in this response.
+export async function GET() {
+  let storage = false;
+  try {
+    const run = await database();
+    await run("SELECT 1 FROM bb_books, bb_sessions WHERE 1=0");
+    storage = true;
+  } catch {
+    /* Stay in demo mode when the hosted database is unavailable. */
+  }
+  const embedded = Boolean(
+    process.env.NEXT_PUBLIC_ORGANIZATION_ID &&
+    process.env.NEXT_PUBLIC_AUTH_PROXY_CONFIG_ID,
+  );
+  return NextResponse.json(
+    { storage, embedded },
+    { status: storage ? 200 : 503, headers: { "Cache-Control": "no-store" } },
+  );
 }
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const random = () => randomBytes(32).toString("hex");
@@ -61,7 +90,12 @@ export async function POST(req: NextRequest) {
     const raw = await req.text();
     if (raw.length > 2000000) return fail(413);
     const { op, owner, signature, book } = JSON.parse(raw);
-    const run = await (store ??= setup());
+    const run = await database().catch(() => null);
+    if (!run)
+      return NextResponse.json(
+        { error: "Workspace storage unavailable. Try again later." },
+        { status: 503 },
+      );
     const now = Date.now();
     const key = digest(req.cookies.get("bb")?.value || "");
     const respond = (value: unknown, id: string, maxAge: number) => {

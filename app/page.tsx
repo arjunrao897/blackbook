@@ -214,6 +214,21 @@ export default function Home() {
     [quote, setQuote] = useState<Quote>(),
     [draft, setDraft] = useState<Entry[]>([]),
     [unread, mark] = useState(true);
+  const [storage, setStorage] = useState<boolean>();
+  useEffect(() => {
+    if (modal !== "Connect wallet") return;
+    const cancel = new AbortController();
+    setStorage(undefined);
+    fetch("/api/book", { cache: "no-store", signal: cancel.signal })
+      .then(async (r) => r.ok && (await r.json()).storage === true)
+      .then((ok) => {
+        if (!cancel.signal.aborted) setStorage(ok);
+      })
+      .catch(() => {
+        if (!cancel.signal.aborted) setStorage(false);
+      });
+    return () => cancel.abort();
+  }, [modal]);
   const [vault, setVault] = useState<Invoice["vault"]>();
   const dialog = useRef<HTMLDivElement>(null),
     lock = useRef(false);
@@ -1269,22 +1284,33 @@ export default function Home() {
                     counterparty and payment details off-chain.
                   </div>
                 </div>
-                {configured ? (
-                  <Embedded busy={busy} connect={connect} />
-                ) : (
-                  <p>
-                    Embedded sign-in needs Turnkey configuration. You can use a
-                    browser wallet now.
+                {storage === undefined ? (
+                  <p role="status">Checking workspace storage…</p>
+                ) : !storage ? (
+                  <p className="error" role="alert">
+                    Live sign-in is paused because workspace storage is
+                    unavailable. You can still use the demo.
                   </p>
+                ) : (
+                  <>
+                    {configured ? (
+                      <Embedded busy={busy} connect={connect} />
+                    ) : (
+                      <p>
+                        Embedded sign-in needs Turnkey configuration. You can
+                        use a browser wallet now.
+                      </p>
+                    )}
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => connect()}
+                    >
+                      <Wallet />
+                      Connect browser wallet
+                    </button>
+                  </>
                 )}
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => connect()}
-                >
-                  <Wallet />
-                  Connect browser wallet
-                </button>
                 <button onClick={() => open("")}>Continue in demo mode</button>
               </>
             )}

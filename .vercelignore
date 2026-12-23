@@ -1,0 +1,12 @@
+.env*
+.vercel
+.data
+.git
+.next
+node_modules
+test-results
+tests
+*.tsbuildinfo
+scripts
+*.md
+*.sql

@@ -1,6 +1,8 @@
 import { Wallet } from "ethers";
 import assert from "node:assert/strict";
-const base = "http://localhost:3000";
+const base = new URL(
+  process.env.BLACKBOOK_TEST_ORIGIN || "http://localhost:3000",
+).origin;
 let cookie = "";
 const call = async (op, values = {}) => {
   const r = await fetch(base + "/api/book", {
@@ -16,7 +18,15 @@ const user = Wallet.createRandom(),
   owner = user.address;
 async function login() {
   const { msg } = await (await call("challenge", { owner })).json();
-  assert.ok(msg);
+  assert.ok(
+    msg?.startsWith(
+      "Sign in to Blackbook at " +
+        new URL(base).host +
+        "\nWallet: " +
+        owner +
+        "\n",
+    ),
+  );
   const r = await call("login", {
     signature: await user.signMessage(msg),
     owner,

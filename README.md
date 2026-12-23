@@ -10,6 +10,12 @@ Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For 
 - With the app on localhost port 3000, run `npm run ui` for Chromium workflows and screenshots, followed by `npm run auth` for local server authentication and isolation. Set CHROME_PATH if Chromium is outside /usr/bin. Auth tests create random empty workspaces in your local test database.
 - Optional `npm run live-read` uses an ephemeral EVM test signer in Chromium, opens a real Hinkal session, requests a balance and fee quote, checks the insufficient funds guard, and disconnects. It refuses any transaction signature. `npx tsx tests/hinkal-read.ts` checks the same API from Node without the UI.
 
+## Vercel test deployment
+
+Use a dedicated Next.js project with Node.js 24. Set the two public Turnkey settings for the deployment target before building and supply DATABASE_URL only on the server. Use a separate PostgreSQL database for testing. A Vercel deployment with missing or inaccessible storage keeps the demo usable and disables live sign-in.
+
+For an authorized test site, set BLACKBOOK_TEST_ORIGIN to the exact HTTPS origin. Run `npm run ready` to check storage and the Turnkey email and passkey controls without signing up. This test requires the browser to be able to open the URL. The API returns only storage connectivity and configuration flags. Run `npm run auth` to test wallet isolation, writes, version conflicts and reconnect and `npm run live-read` for Hinkal. Those two checks create test records. They use random wallets without funds and send no payments. Use a stable origin for passkeys and test recovery before any deposit.
+
 ## Demo walkthrough
 
 1. The Overview shows a private balance, cash flow and recent transactions. Use the eye to mask amounts on the dashboard. This is a display choice only. All demo records are stored in this browser.
@@ -25,7 +31,7 @@ Select Demo mode or open Wallet and choose Connect wallet. A supported injected 
 Copy .env.example to .env.local for optional provider configuration. Rebuild after editing public variables.
 
 - **Embedded wallets** — In the [Turnkey dashboard](https://app.turnkey.com), configure a dedicated organization, enable Embedded Wallets Auth Proxy, add the actual app origin and passkey relying-party domain, enable desired sign-in options, and configure Ethereum account creation. Set NEXT_PUBLIC_ORGANIZATION_ID and NEXT_PUBLIC_AUTH_PROXY_CONFIG_ID. See the [provider guide](https://docs.turnkey.com/solutions/embedded-wallets/integration-guide/react/getting-started). Verify backup sign-in and recovery with zero funds before use. Keep private keys and API secrets out of browser variables.
-- **Database** — With no DATABASE_URL, the server uses .data/books.sqlite. For Supabase, first run supabase.sql in a dedicated project using the table owner, then set DATABASE_URL on the server to the corresponding TLS connection. Ensure the server trusts the provider CA and the database owner can create tables. Never expose the session or workspace tables through a public API. Vercel requires a persistent remote database. The PostgreSQL path has not been exercised here.
+- **Database** — With no DATABASE_URL, the server uses .data/books.sqlite. For Supabase, first run supabase.sql in a dedicated project using the table owner, then set DATABASE_URL on the server to the corresponding TLS connection. Ensure the server trusts the provider CA and the database owner can create tables. Never expose the session or workspace tables through a public API. Vercel requires a persistent remote database. The PostgreSQL path was tested over TLS with an isolated PostgreSQL 17 instance. Verify the hosted environment separately.
 - **Chain** — NEXT_PUBLIC_BSC_RPC can override the public BNB Chain RPC. Use an endpoint appropriate for a browser. The [Hinkal API](https://hinkal.io/docs/hinkal-api-description-authentication) supports standard wallet-authorized operations without a partner secret.
 
 ### Turnkey setup helper
@@ -46,7 +52,7 @@ A live invoice defaults to a public address. A Hinkal receive address can be req
 
 ## Before handling funds
 
-This build is an integration prototype. The live read path was tested with a temporary signer. Turnkey configuration, passkey recovery, hosted PostgreSQL, receive addresses and funded transactions still require verification. Test with two controlled wallets, record the fresh quote, explicitly approve the spending amount and gas, verify the recipient credit and reconnect both sides. No funds were moved during development.
+This build is an integration prototype. The live read path was tested with a temporary signer. The local Turnkey configuration returned email and passkey options. Actual account enrollment, passkey recovery, hosted PostgreSQL, receive addresses and funded transactions still require verification. Test with two controlled wallets, record the fresh quote, explicitly approve the spending amount and gas, verify the recipient credit and reconnect both sides. No funds were moved during development.
 
 Before commercial operation add independent transaction simulation and deposit calldata verification, provider attestation checks, hardened authorization for multi-user approvals, audit logging, request throttling, tested recovery and backups, and a financial security review. Pending entries cannot be automatically reconciled after a lost relay response. Quote estimates round upward to cents. Only the flat relay fee is passed as an explicit fee amount. Verify final token deltas before relying on the accounting.
 
