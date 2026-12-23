@@ -77,7 +77,7 @@ try {
     "Hold risky payments.",
     "Four destinations are verified. Harbor Labs stays on hold while the other partners can be paid.",
   );
-  await p.getByText("Nova Capital", { exact: true }).first().click();
+  await p.getByRole("button", { name: /Nova Capital/ }).first().click();
   await snap(
     "Calculation",
     "Show the math.",
@@ -98,7 +98,7 @@ try {
     "Follow each payout.",
     "This demo simulates settlement. The live path uses Hinkal to shield the amount and the direct wallet link on BNB Chain.",
   );
-  await p.getByText("Nova Capital", { exact: true }).first().click();
+  await p.getByRole("button", { name: /Nova Capital/ }).first().click();
   await snap(
     "Receipts",
     "Give one partner their statement.",
