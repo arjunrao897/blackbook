@@ -12,7 +12,7 @@ try {
   p.setDefaultTimeout(25000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  const status = await p.request.get(base + "/api/book", { maxRedirects: 0 });
+  const status = await p.goto(base + "/api/book");
   const missing = process.env.EXPECT_UNAVAILABLE === "1";
   assert.equal(status.status(), missing ? 503 : 200);
   assert.deepEqual(await status.json(), { storage: !missing, embedded: true });

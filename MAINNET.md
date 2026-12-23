@@ -1,6 +1,6 @@
 # Blackbook private payment test
 
-Estimate captured on 23 December 2026 around 14:30 UTC for BNB Smart Chain (56). No transfer, approval or deposit was submitted. Turnkey account configuration and actual settlement are unverified.
+Estimate captured on 23 December 2026 around 14:30 UTC for BNB Smart Chain (56). No transfer, approval or deposit was submitted. Turnkey sign-in options loaded on the hosted site. Account enrollment, recovery and actual settlement are unverified.
 
 ## Funding
 
@@ -26,3 +26,7 @@ An unfunded ephemeral wallet opened a real Hinkal API session and obtained a cha
 Before spending, verify both accounts, reconnect them and compare addresses. Fund only the sending wallet's own public address, never the pool contract. Select Deposit and check approvals, network and gas. Wait for a private balance, then use Send to the second controlled address. Review the fresh fee before signing. Save the hash, check chain confirmation and confirm the recipient's private balance separately. Stop if submission is unclear and reconcile the original record before retrying.
 
 [Hinkal deposit](https://hinkal.io/docs/hinkal-api-api-reference-deposit) · [Hinkal fees](https://hinkal.io/docs/hinkal-api-api-reference-get-fee) · [Hinkal transfer](https://hinkal.io/docs/hinkal-api-api-reference-transfer)
+
+## Hosted verification
+
+On 23 December 2026 at 16:18 UTC, the deployed site passed an unfunded browser-wallet session check on BNB Chain. For a separate off-chain simulation, Hinkal built a fresh unsigned 2 USDT deposit. Both BNB RPC providers estimated 901,080 gas with simulated balances and allowance. With the earlier approval estimate of 46,576 gas and the refreshed price of 0.05 gwei, the combined estimate was 0.0000473828 BNB. The refreshed Hinkal quote was 0.020715331849925581 USDT plus 10 basis points. Request another quote when ready to sign.

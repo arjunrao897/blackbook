@@ -8,7 +8,10 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage();
   p.on("pageerror", (e) => console.error(e.message));
-  await p.goto("http://localhost:3000");
+  const base = new URL(
+    process.env.BLACKBOOK_TEST_ORIGIN || "http://localhost:3000",
+  ).origin;
+  await p.goto(base);
   await p.getByText("Private balance").waitFor({ timeout: 15000 });
   await p.evaluate(() => document.fonts.ready);
   for (const width of [1440, 390, 1024, 760, 350]) {

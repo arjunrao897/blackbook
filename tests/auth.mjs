@@ -42,6 +42,22 @@ assert.equal((await call("save", { owner, book })).status, 200);
 assert.equal((await call("save", { owner, book })).status, 409);
 await call("disconnect");
 assert.equal((await call("save", { owner, book })).status, 401);
-assert.equal((await login()).name, book.name);
+const restored = await login();
+assert.equal(restored.name, book.name);
+assert.equal(restored.version, 1);
+const competitors = ["Save A", "Save B"];
+const attempts = await Promise.all(
+  competitors.map((name) =>
+    call("save", { owner, book: { ...restored, name } }),
+  ),
+);
+assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 409]);
+await call("disconnect");
+const final = await login();
+assert.equal(
+  final.name,
+  competitors[attempts.findIndex((r) => r.status === 200)],
+);
+assert.equal(final.version, 2);
 await call("disconnect");
 console.log("Wallet sign-in, isolation, concurrency and reconnect passed.");

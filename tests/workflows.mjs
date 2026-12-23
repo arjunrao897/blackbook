@@ -6,10 +6,13 @@ const browser = await chromium.launch({
 });
 try {
   const p = await browser.newPage();
-  p.setDefaultTimeout(4000);
+  p.setDefaultTimeout(process.env.BLACKBOOK_TEST_ORIGIN ? 20000 : 4000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  await p.goto("http://localhost:3000");
+  const base = new URL(
+    process.env.BLACKBOOK_TEST_ORIGIN || "http://localhost:3000",
+  ).origin;
+  await p.goto(base);
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const field = (label, v) => p.getByLabel(label, { exact: true }).fill(v);
   const dlg = p.getByRole("dialog");
@@ -96,7 +99,7 @@ try {
     "settings",
     "invoices",
   ]) {
-    await p.goto("http://localhost:3000/#" + route);
+    await p.goto(base + "/#" + route);
     await p.waitForTimeout(120);
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth),
