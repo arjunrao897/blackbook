@@ -938,6 +938,7 @@ label textarea {
   font-size: 13px;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   z-index: 12;
   bottom: 26px;
@@ -1248,4 +1249,73 @@ pre {
   body {
     overflow: visible !important;
   }
+}
+.match .check input {
+  flex: 0 0 18px;
+}
+.match-evidence {
+  padding: 14px 16px;
+  background: #f8faf9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.match-evidence h3,
+.match-evidence a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.match-evidence h3 {
+  color: var(--green);
+}
+.dialog .event-preview .between {
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.dialog .event-preview b {
+  max-width: 100%;
+}
+.dialog .event-preview strong {
+  min-width: 0;
+}
+.carry-list {
+  padding: 14px 22px;
+  overflow-wrap: anywhere;
+}
+.carry-list summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+}
+.carry-list p {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.carry-list .line {
+  padding-bottom: 0;
+}
+.event-preview.carry-list {
+  padding: 10px;
+}
+.dialog .breakdown {
+  max-height: 20dvh;
+  overflow: auto;
+}
+@media print {
+  .dialog .breakdown {
+    max-height: none;
+    overflow: visible;
+  }
+}
+.pending-note {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pending-note div {
+  flex: 1 1 195px;
+}
+.pending-note button {
+  color: var(--green);
 }

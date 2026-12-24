@@ -23,7 +23,7 @@ The [live app](https://blackbook-iota.vercel.app) opens in **Demo mode**. The sa
 
 2. Check that Prism Finance earns **1.50 USDT** at its 10% rate. Select **Import events**.
 3. Open **Prism Finance → Review payout**. Check the destination, commission and estimated fee, then select **Confirm demo payment**.
-4. Open the new payout in **Transactions** to inspect the calculation. Return to **Payouts** and import the same file again. Blackbook flags the duplicate and blocks the import.
+4. Open the new payout in **Transactions** to inspect the calculation. Choose **Privacy report → Download redacted report** for an offline, shareable explanation of who sees what. Return to **Payouts** and import the same file again. Blackbook flags the duplicate and blocks the import.
 
 **Settings → Reset demo** restores the original sample data. Use **Demo mode → Connect browser wallet** only if you intend to switch to a separate mainnet workspace.
 
@@ -57,17 +57,20 @@ Timing and distinctive amounts can still suggest relationships. We omit the depo
 ## How it works
 
 - **Partner controls.** A wallet change puts the partner on hold until the operator verifies it again. Verification is an operator attestation.
-- **Commission ledger.** Each event saves its rate at import. Blackbook calculates `(fees − reversals) × rate` in integer cents and rounds down per event. A single invalid row blocks the whole file.
+- **Commission ledger.** Each event saves its rate at import. Blackbook accepts up to 18 decimal places for fees and reversals. It accumulates `(fees − reversals) × rate` exactly per partner. Whole cents are payable, and smaller fractions carry forward across files and payouts. At 10%, 100 fees of 0.19 USDT and one fee of 19.00 USDT both earn **1.90 USDT**. Earlier entries keep their booked values. A single invalid row blocks the whole file.
 - **Hinkal settlement.** The wallet authorizes a session and signs individual operations. Blackbook uses Hinkal’s deposit, private transfer and withdrawal endpoints. Batch payouts run sequentially and can partially settle.
-- **Reconciliation.** Blackbook checks for three confirmations. A missing hash leaves an uncertain payment locked. Check the original payment and both balances before taking further action.
+- **Reconciliation.** **Refresh** reloads the saved ledger and checks known transactions for three confirmations. A lost response leaves the commission reserved. **Transactions → Review pending → Reconcile payout** checks the original hash against a successful Hinkal call, timing, network and USDT relay fee. The operator must also verify the affiliate’s private credit. This matches an existing payout without signing or sending another payment.
+- **Privacy reports.** Open any payout to compare the internal commission with the public evidence. A verified mainnet report shows the actual relay fee and block. The offline HTML export omits amounts, addresses, dates, event IDs and transaction links. It describes privacy boundaries and cannot prove private receipt.
 
 | Implementation | Source |
 | --- | --- |
 | Dashboard, partners, CSV preview, payouts, invoices and receipts | [Next.js interface](app/page.tsx) |
-| Fee calculations, holds and duplicate checks | [Ledger](lib/ledger.ts) |
+| Fee calculations, holds and duplicate checks | [Ledger](lib/ledger.ts) · [Exact commissions](lib/commission.ts) |
 | Wallet connection, Hinkal sessions, quotes and signed operations | [Wallet integration](lib/wallet.ts) |
 | Wallet authentication and versioned storage | [Workspace API](app/api/book/route.ts) · [Storage adapters](lib/workspace-store.ts) |
 | Conflict handling and restricted recovery | [Settlement](lib/settlement.ts) · [Recovery checks](lib/payout-recovery.ts) |
+| Reconcile missing hashes and verify public receipts | [Matching rules](lib/reconciliation.ts) · [Receipt verifier](lib/receipt.ts) |
+| Visibility and redacted exports | [Privacy report](app/privacy-report.tsx) · [Redaction](lib/privacy-report.ts) |
 
 ## Run locally
 
@@ -86,4 +89,4 @@ Open [localhost:3000](http://localhost:3000). Run `npm test`, `npm run check` an
 
 Blackbook is a hackathon prototype. Trading data comes from CSV exports. Live exchange ingestion and multi-user approvals are outside this build. The mainnet run used **MetaMask**. Turnkey email and passkey sign-in are optional and depend on the organization’s signing quota.
 
-The hosted app includes fixes for pre-submission signing failures and version conflicts when saving larger workspaces in Vercel Blob. The funded test above used an earlier release. The application has not undergone an independent security audit.
+The funded test above used an earlier release. The reconciliation changes were tested against existing public receipts with a disposable local ledger and simulated private wallet access. The application has not undergone an independent security audit.

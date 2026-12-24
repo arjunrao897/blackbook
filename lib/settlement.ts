@@ -1,5 +1,5 @@
 import type { Book, Entry } from "./ledger";
-import { WorkspaceConflict } from "./wallet";
+import { RetryableSave, WorkspaceConflict } from "./wallet";
 
 // Retry only the ledger update. Never re-sign or repeat the transfer.
 export async function finishEntry(
@@ -13,7 +13,12 @@ export async function finishEntry(
   for (const delay of [0, 150, 450, 1000]) {
     if (delay) {
       await new Promise((resolve) => setTimeout(resolve, delay));
-      current = await reload();
+      try {
+        current = await reload();
+      } catch (error) {
+        if (error instanceof RetryableSave) continue;
+        throw error;
+      }
       if (current.version < minVersion) continue;
     }
     const matches = current.entries.filter((e) => e.id === pending.id);
@@ -45,7 +50,8 @@ export async function finishEntry(
         entries: current.entries.map((e) => (e === entry ? next : e)),
       });
     } catch (e) {
-      if (!(e instanceof WorkspaceConflict)) throw e;
+      if (!(e instanceof WorkspaceConflict) && !(e instanceof RetryableSave))
+        throw e;
     }
   }
   throw Error(

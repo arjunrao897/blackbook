@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
 
+import {
+  pendingPayout,
+  applyMatch,
+  preservesMatches,
+} from "../../../lib/reconciliation";
+import { checkPublicReceipt } from "../../../lib/server-receipt";
 import { getAddress, verifyMessage } from "ethers";
 import { setup, type WorkspaceStore } from "../../../lib/workspace-store";
 import {
@@ -60,7 +66,8 @@ export async function POST(req: NextRequest) {
   try {
     const raw = await req.text();
     if (raw.length > 2000000) return fail(413);
-    const { op, owner, signature, book, reference, version } = JSON.parse(raw);
+    const { op, owner, signature, book, reference, version, hash, attested } =
+      JSON.parse(raw);
     const run = await database().catch(() => null);
     if (!run)
       return NextResponse.json(
@@ -119,6 +126,44 @@ export async function POST(req: NextRequest) {
     }
     if (!owner || (await run.session(key)) !== owner) return fail();
     if (op === "reload") return NextResponse.json(await run.load(owner));
+    if (op === "checkPayout" || op === "matchPayout") {
+      const current = await run.load(owner);
+      if (current.version !== version) return fail(409);
+      if (
+        !reference ||
+        typeof hash !== "string" ||
+        hash.length !== 66 ||
+        recoverablePayout(owner, current) === reference
+      )
+        return fail(400);
+      const write = op === "matchPayout";
+      if (write && attested !== true) return fail(400);
+      const original = current.entries.find((e) => e.id === reference);
+      // A saved hash may be inspected, never replaced. For a missing hash,
+      // an owner must check the private credit separately before matching.
+      const review =
+        !write && original?.status === "Confirmed" && original.hash;
+      let evidence;
+      try {
+        const entry = review ? original! : pendingPayout(current, reference);
+        evidence = await checkPublicReceipt(current, entry, hash);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "";
+        return NextResponse.json(
+          {
+            error:
+              message.length && message.length < 150
+                ? message
+                : "Receipt check failed. Do not resend.",
+          },
+          { status: 422 },
+        );
+      }
+      if (!write) return NextResponse.json(evidence);
+      const updated = applyMatch(current, reference, evidence, attested);
+      if (!(await run.save(owner, updated))) return fail(409);
+      return NextResponse.json({ ...updated, version: version + 1 });
+    }
     if (op === "releaseUnsigned") {
       const current = await run.load(owner);
       if (current.version !== version) return fail(409);
@@ -134,6 +179,9 @@ export async function POST(req: NextRequest) {
       )
     )
       return fail(400);
+    const stored = await run.load(owner);
+    if (stored.version !== book.version || !preservesMatches(stored, book))
+      return fail(409);
     const saved = await run.save(owner, book);
     return saved ? NextResponse.json({ version: book.version + 1 }) : fail(409);
   } catch {

@@ -8,6 +8,7 @@ Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For 
 
 - `npm test` runs unit tests, including a mock relay. `npm run check` checks types.
 - After `npm run build`, run `node tests/recovery.mjs` to test the authenticated recovery form and a signing quota refusal. It starts a local server on port 3294, creates a disposable SQLite workspace and mocks Hinkal.
+- `node tests/match.mjs` starts a local server on port 3295 and checks reconciliation against two existing BNB Chain receipts. It needs a working RPC, uses a synthetic workspace, mocks private balances and makes no payments. The test also verifies the downloaded redaction and checks that the earlier transaction cannot be linked to the later payout.
 - With the app on localhost port 3000, run `node tests/ux.mjs` for both viewport sizes and `npm run ui` for Chromium workflows and screenshots, followed by `npm run auth` for local server authentication and isolation. Set `CHROME_PATH` if Chromium is outside /usr/bin. Auth tests create random empty workspaces in your local test database.
 - Optional `npm run live-read` uses an ephemeral EVM test signer in Chromium, opens a real Hinkal session, requests a balance and fee quote, checks the insufficient funds guard, and disconnects. It refuses any transaction signature. `npx tsx tests/hinkal-read.ts` checks the same API from Node without the UI.
 
@@ -23,9 +24,15 @@ For an authorized test site, set BLACKBOOK_TEST_ORIGIN to the exact HTTPS origin
 
 1. The Overview shows a private balance, cash flow and recent transactions. Use the eye to mask amounts on the dashboard. This is a display choice only. All demo records are stored in this browser.
 2. Open Payouts and inspect a commission. Five partners have unpaid commissions. Four can be paid. Harbor Labs is held. Open the review to see the exact set and fee estimate. Confirmation simulates settlement and updates the transaction history. Review a transaction to print an individual statement.
-3. Download the CSV template from Import fees. Supply a source and period. Rates are captured at import, using the current partner agreement. Each row computes (fees minus reversals) times rate, rounded down to cents per event. IDs are unique across the workspace. The whole import waits if any row fails validation.
+3. Download the CSV template from Import fees. Supply a source and period. Rates are captured at import, using the current partner agreement. Enter positive net fees with up to 18 decimal places. Each partner accumulates fractional commissions until they reach a whole cent. Expand **Fractional commissions** on the Payouts page to see the remainder. IDs are unique across the workspace. The whole import waits if any row fails validation.
 4. Partners lets you create IDs and commission rates. A changed wallet must be independently verified again. Verification is an operator attestation. There is no automated ownership proof.
 5. Create, print and manually reconcile invoices. Export transactions from the dashboard or filter before exporting in Transactions. Settings resets demo data only.
+
+## Commission precision
+
+On new imports, Blackbook calculates net fees in token base units and applies the stored partner rate in basis points using integer arithmetic. An individual event can earn less than one cent. Whole cents are assigned to the row that crosses the threshold. The receipt shows any net adjustment from a previous or future payout. Only the same partner can use the remaining fraction. Failed payments release the original allocated amount, with no second accrual. Historical rows retain their original share, including the earlier per-event rounding policy.
+
+For example, two 1.05 USDT fee events at 15% each earn 0.1575 USDT. Blackbook makes 0.31 USDT available and retains 0.005 USDT. This works across separate uploads, including after a payment. The payout denomination remains 0.01 USDT.
 
 ## Live configuration
 
@@ -48,6 +55,17 @@ See the [BNB Chain test budget](../MAINNET.md) before funding any wallet.
 ## Payment boundaries
 
 The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. Transfers, payouts and withdrawals require a successful signature followed by a version-checked reservation before the relay request. Deposits reserve before token approval. After a workspace conflict, Blackbook can retry saving a result against the same unchanged reservation. This never repeats the relay request. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).
+
+### Matching a missing payout receipt
+
+1. Sign in with the original trading platform wallet. Open **Transactions → Refresh**. Blackbook reloads the workspace before checking saved hashes. A failed RPC call leaves the corresponding record unchanged.
+2. For a pending payout with no hash, choose **Review pending → Reconcile payout**. Enter the original Hinkal relay transaction hash. The same tab may prefill a hash if a previous workspace save failed. Never use the deposit, withdrawal or another affiliate’s transaction.
+3. **Check receipt** reads BNB Chain from the server. It requires chain 56, three confirmations, a successful call to the Hinkal pool, the expected method and a single public USDT movement to the relayer within the fee estimate. The block timestamp must fall between one minute before and fifteen minutes after the record. A reused hash, changed workspace or mismatched event total blocks the match. Set the optional server-only `BSC_RPC_URL` if the default endpoint is unavailable.
+4. Separately verify the original relay result and private credit with the affiliate. A matching public receipt alone cannot establish the amount or recipient. With both checks complete, select the confirmation box and **Confirm match**. The server checks the receipt and saved version again. It records the original hash, verified relay fee and operator confirmation time. No new transfer or signature is requested. If anything is uncertain, leave the commission reserved.
+
+### Sharing a privacy report
+
+Open a payout in **Transactions → Privacy report**. A confirmed mainnet receipt is checked against the public chain when the report opens with amounts visible. Demo and unresolved entries have explicit status labels. The report separates internal commission records from public relay evidence. **Download redacted report** generates offline HTML containing only the status, disclosure boundaries and limitations. The transaction CSV and printed receipt are private operational records and include identifying details.
 
 ### Signing failures and pending payouts
 

@@ -1,5 +1,11 @@
 import { getAddress, ZeroAddress } from "ethers";
 import Papa from "papaparse";
+import { allocateCommission, carryAmounts, carryByPartner } from "./commission";
+export {
+  commissionBreakdown,
+  commissionCarry,
+  displayEvent,
+} from "./commission";
 
 export type Partner = {
   id: string;
@@ -19,6 +25,8 @@ export type Entry = {
   fee: number;
   at: number;
   hash?: string;
+  reconciledAt?: number;
+  relayFeeUsdt?: string;
   failure?: string;
   events?: string[];
   breakdown?: string;
@@ -31,7 +39,12 @@ export type FeeEvent = {
   fees: number;
   reversal: number;
   rate: number;
+  // Allocated whole cents. The optional strings preserve sub-cent precision
+  // in JSON without changing the denomination of existing ledger fields.
   share: number;
+  feeUnits?: string;
+  reversalUnits?: string;
+  carryAfter?: string;
 };
 export type Invoice = {
   id: string;
@@ -115,6 +128,7 @@ export function readCsv(book: Book, source: string, text: string) {
   )
     throw Error("Include a source and 1–500 rows.");
   const ids = new Set(book.events.map((e) => e.id)),
+    carry = carryByPartner(book),
     errors: string[] = [],
     rows: FeeEvent[] = [];
   parsed.data.forEach(([id, partner, fee, rev, ...more], i) => {
@@ -124,18 +138,18 @@ export function readCsv(book: Book, source: string, text: string) {
       if (ids.has(id)) throw Error("Duplicate event ID.");
       const p = book.partners.find((p) => p.id === partner);
       if (!p) throw Error("Unknown partner ID.");
-      const fees = cents(fee || ""),
-        reversal = cents(rev ?? "", true);
-      if (reversal > fees) throw Error("Reversal exceeds fees.");
-      const share = Number((BigInt(fees - reversal) * BigInt(p.rate)) / 10000n);
-      if (!share) throw Error("Commission is below one cent.");
-      rows.push({ id, source, partner, fees, reversal, share, rate: p.rate });
+      rows.push(allocateCommission(id, source, p, fee ?? "", rev ?? "", carry));
       ids.add(id);
     } catch (e) {
       errors.push("Row " + (i + 2) + " · " + (e as Error).message);
     }
   });
-  return { rows, errors };
+  return {
+    rows,
+    errors,
+    amount: rows.reduce((sum, row) => sum + row.share, 0),
+    carry: carryAmounts(carry, new Set(rows.map((row) => row.partner))),
+  };
 }
 export function outstanding(b: Book) {
   const used = new Set(

@@ -66,9 +66,14 @@ try {
     );
     const items = dialog.locator(".event-preview li");
     assert.deepEqual(await items.locator("b").allTextContents(), [
-      "0.15 USDT",
-      "0.15 USDT",
+      "0.1575 USDT",
+      "0.1575 USDT",
     ]);
+    assert.match(
+      await dialog.innerText(),
+      /0\.31 USDT in whole-cent commissions/,
+    );
+    assert.match(await dialog.innerText(), /0\.005 USDT/);
     assert.match(await items.first().innerText(), /\(1.05 − 0.00\) × 15%/);
     await fits(dialog);
     await fill(
@@ -130,6 +135,23 @@ try {
     assert.match(await dialog.innerText(), /0.53 USDT/);
     await click("Confirm demo payment");
     await p.waitForURL("**/#transactions");
+    await p.locator("button.tr").first().click();
+    await click("Privacy report");
+    assert.match(await dialog.innerText(), /No funds moved/);
+    await fits(dialog);
+    const filePromise = p.waitForEvent("download");
+    await click("Download redacted report");
+    const file = await filePromise;
+    const html = await (
+      await import("node:fs/promises")
+    ).readFile(await file.path(), "utf8");
+    assert.match(html, /Demo payout/);
+    assert.doesNotMatch(
+      html,
+      /Affiliate B|0x[0-9a-f]{40}|0\.50|bb-affiliate-001|<script/i,
+    );
+    await click("Back to transaction");
+    await click("Close");
     await go("Wallet");
     await click("Withdraw");
     await fill("Recipient wallet", recipient);

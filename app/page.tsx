@@ -64,6 +64,9 @@ import {
   example,
   outstanding,
   readCsv,
+  commissionBreakdown,
+  commissionCarry,
+  displayEvent,
   usd,
   cents,
   total,
@@ -83,6 +86,10 @@ import {
   login,
   browserSigner,
 } from "../lib/wallet";
+import { PrivacyReport } from "./privacy-report";
+import { Reconcile, rememberHash } from "./reconcile";
+import { refreshEntries } from "../lib/reconciliation";
+import type { PayoutEvidence } from "../lib/receipt";
 import { finishEntry } from "../lib/settlement";
 const Embedded = dynamic(() => import("./embedded"), {
   ssr: false,
@@ -136,6 +143,38 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
       <span>{label}</span>
       <strong>{children}</strong>
     </div>
+  );
+}
+function Carry({
+  rows,
+  preview = false,
+}: {
+  rows: ReturnType<typeof commissionCarry>;
+  preview?: boolean;
+}) {
+  if (!rows.length) return null;
+  const amounts = rows.map(({ partner, amount }) => (
+    <Line key={partner} label={partner}>
+      {amount} USDT
+    </Line>
+  ));
+  return preview ? (
+    <section className="carry-list event-preview">
+      <h3>Fractional balance carried forward</h3>
+      {amounts}
+    </section>
+  ) : (
+    <details className="panel carry-list">
+      <summary>
+        Fractional commissions · {rows.length}{" "}
+        {rows.length === 1 ? "partner" : "partners"}
+      </summary>
+      <p>
+        Unpaid fractions stay with each partner and count toward their next
+        whole cent.
+      </p>
+      {amounts}
+    </details>
   );
 }
 function Field({
@@ -219,6 +258,41 @@ export default function Home() {
     [quote, setQuote] = useState<Quote>(),
     [draft, setDraft] = useState<Entry[]>([]),
     [unread, mark] = useState(true);
+  const [receipt, setReceipt] = useState<{
+    evidence?: PayoutEvidence;
+    error?: string;
+    checking?: boolean;
+  }>({});
+  useEffect(() => {
+    if (
+      modal !== "Privacy report" ||
+      !live ||
+      !book ||
+      !entry?.hash ||
+      entry.status !== "Confirmed" ||
+      hide
+    ) {
+      setReceipt({});
+      return;
+    }
+    let active = true;
+    setReceipt({ checking: true });
+    localApi("checkPayout", {
+      owner: live.owner,
+      version: book.version,
+      reference: entry.id,
+      hash: entry.hash,
+    })
+      .then((evidence) => {
+        if (active) setReceipt({ evidence });
+      })
+      .catch(() => {
+        if (active) setReceipt({ error: "unavailable" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [modal, live, book, entry, hide]);
   const [storage, setStorage] = useState<boolean>();
   useEffect(() => {
     if (modal !== "Connect wallet") return;
@@ -261,6 +335,7 @@ export default function Home() {
     if (!modal) return;
     const before = document.activeElement as HTMLElement;
     dialog.current?.focus();
+    if (dialog.current) dialog.current.scrollTop = 0;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !lock.current) {
@@ -332,10 +407,17 @@ export default function Home() {
   const available = demo ? total(b.entries) : balance;
   const due = outstanding(b),
     ready = due.filter((r) => r.p.verified);
+  const pending = live
+    ? b.entries.filter(
+        (t) => t.status === "Pending" && !t.hash && t.kind === "Payout",
+      )
+    : [];
+  const carry = page === "Payouts" ? commissionCarry(b) : [];
   const showError = (e: unknown) => fail(errorText(e));
   function open(name: string) {
     fail("");
     setVault(undefined);
+    if (name) notify("");
     show(name);
     toggle(false);
   }
@@ -413,23 +495,22 @@ export default function Home() {
         return;
       }
       await live.check();
-      setBalance(await live.balance());
-      const rows = await Promise.all(
-        b.entries.map(async (e) => {
-          if (!e.hash || e.status !== "Submitted") return e;
-          const r = await live.signer.provider!.getTransactionReceipt(e.hash);
-          return r && (await r.confirmations()) >= 3
-            ? {
-                ...e,
-                status: (r.status === 1
-                  ? "Confirmed"
-                  : "Failed") as Entry["status"],
-              }
-            : e;
-        }),
-      );
-      if (rows.some((r, i) => r !== b.entries[i]))
-        await commit({ ...b, entries: rows });
+      const current: Book = await localApi("reload", { owner });
+      setBook(current);
+      const [funds, refreshed] = await Promise.all([
+        live.balance().catch(() => undefined),
+        refreshEntries(current, live.signer.provider!),
+      ]);
+      setBalance(funds);
+      if (refreshed.book !== current) await commit(refreshed.book);
+      if (funds === undefined)
+        throw Error(
+          "Ledger refreshed. Private balance unavailable. Try Refresh again.",
+        );
+      if (refreshed.unchecked)
+        throw Error(
+          "Some receipts could not be verified. Their status is unchanged. Refresh again without resending.",
+        );
       notify("Balance and on-chain status refreshed.");
     });
   }
@@ -469,20 +550,7 @@ export default function Home() {
           fee: charge(amount, q),
           kind: "Payout",
           events: rows.map((r) => r.id),
-          breakdown: rows
-            .map(
-              (r) =>
-                r.id +
-                " · (" +
-                usd(r.fees) +
-                " − " +
-                usd(r.reversal) +
-                ") × " +
-                r.rate / 100 +
-                "% = " +
-                usd(r.share),
-            )
-            .join("\n"),
+          breakdown: commissionBreakdown(rows),
         }));
       } else {
         const value = cents(amount),
@@ -550,7 +618,9 @@ export default function Home() {
               recorded = true;
             },
           );
+          if (t.kind === "Payout") rememberHash(t.id, hash);
           current = await finish();
+          if (t.kind === "Payout") rememberHash(t.id);
           setBook(current);
         } catch (e) {
           open("");
@@ -618,6 +688,11 @@ export default function Home() {
           status: t.status,
           USDT: (t.amount / 100).toFixed(2),
           estimatedFee: (t.fee / 100).toFixed(2),
+          verifiedRelayFeeUSDT: t.relayFeeUsdt ?? "",
+          matchedByOwnerUTC: t.reconciledAt
+            ? new Date(t.reconciledAt).toISOString()
+            : "",
+          feeEventIds: t.events?.join(" ") ?? "",
           hash: t.hash ?? "",
         })),
         { escapeFormulae: true },
@@ -969,6 +1044,31 @@ export default function Home() {
               {error}
             </p>
           )}
+          {!!pending.length && ["Transactions", "Payouts"].includes(page) && (
+            <div className="note pending-note">
+              <ShieldCheck size={18} />
+              <div>
+                <strong>
+                  {pending.length}{" "}
+                  {pending.length === 1 ? "payout needs" : "payouts need"}{" "}
+                  review
+                </strong>
+                <p>
+                  Reserved commissions cannot be paid again. Review the original
+                  receipts before making any changes.
+                </p>
+              </div>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (pending.length === 1) inspectEntry(pending[0]);
+                  else open("Pending payouts");
+                }}
+              >
+                Review pending
+              </button>
+            </div>
+          )}
           {page === "Overview" && (
             <>
               <div className="cards">
@@ -1158,10 +1258,13 @@ export default function Home() {
                 ))}
                 {!due.length && (
                   <p className="empty">
-                    No unpaid commissions. Import trading fees to start.
+                    {carry.length
+                      ? "No whole cents ready yet. Fractional commissions carry forward."
+                      : "No unpaid commissions. Import trading fees to start."}
                   </p>
                 )}
               </section>
+              {!hide && <Carry rows={carry} />}
               <div className="note">
                 <LockKeyhole size={18} />
                 Only verified partners are included. Review each commission to
@@ -1381,7 +1484,8 @@ export default function Home() {
                 <p>
                   Add a partner and verify their BNB address independently.
                   Import the trading fee CSV in Payouts. Review the rate and
-                  reversals before approving.
+                  reversals before approving. Open a payout in Transactions to
+                  check its privacy report and download a redacted copy.
                 </p>
                 <Privacy kind="Transfer" />
                 <h3>Access and recovery</h3>
@@ -1389,7 +1493,9 @@ export default function Home() {
                   Sign in with your original wallet and account. Keep a backup
                   sign-in method with your wallet provider. Blackbook cannot
                   recover keys. If a submission is uncertain, check the original
-                  wallet and Hinkal before doing anything else.
+                  wallet and Hinkal before doing anything else. Use Reconcile
+                  payout only if you have the original hash and independently
+                  confirmed the affiliate’s private credit.
                 </p>
                 <a
                   href="https://hinkal.io/docs/hinkal-api-faq"
@@ -1588,6 +1694,58 @@ export default function Home() {
                 </button>
               </>
             )}
+            {modal === "Pending payouts" &&
+              pending.map((t) => (
+                <button key={t.id} onClick={() => inspectEntry(t)}>
+                  {t.name} · {money(t.amount)} USDT
+                  <small>{fmtDate(t.at)}</small>
+                  <ChevronRight />
+                </button>
+              ))}
+            {modal === "Privacy report" && entry?.kind === "Payout" && (
+              <>
+                <PrivacyReport
+                  entry={entry}
+                  demo={demo}
+                  hide={hide}
+                  {...receipt}
+                />
+                <button className="noprint" onClick={() => inspectEntry(entry)}>
+                  Back to transaction
+                </button>
+              </>
+            )}
+            {modal === "Reconcile payout" && live && entry && !hide && (
+              <>
+                <Reconcile
+                  key={entry.id}
+                  entry={entry}
+                  owner={owner}
+                  version={b.version}
+                  busy={busy}
+                  run={run}
+                  clearError={() => fail("")}
+                  match={async (hash) => {
+                    await live.check();
+                    const updated: Book = await localApi("matchPayout", {
+                      owner,
+                      reference: entry.id,
+                      version: b.version,
+                      hash,
+                      attested: true,
+                    });
+                    setBook(updated);
+                    inspectEntry(
+                      updated.entries.find((t) => t.id === entry.id)!,
+                    );
+                    notify("Receipt matched. No new payment sent.");
+                  }}
+                />
+                <button disabled={busy} onClick={() => inspectEntry(entry)}>
+                  Back to transaction
+                </button>
+              </>
+            )}
             {modal === "Transaction details" && entry && (
               <>
                 <div className="receipt">
@@ -1600,10 +1758,33 @@ export default function Home() {
                   BNB Chain · {demo ? "Demo" : "Mainnet"}
                 </Line>
                 <Line label="Time">{new Date(entry.at).toLocaleString()}</Line>
-                <Line label="Est. fee">{money(entry.fee)} USDT</Line>
+                {entry.relayFeeUsdt ? (
+                  <Line label="Relay fee">
+                    {hide ? "••••" : entry.relayFeeUsdt} USDT
+                  </Line>
+                ) : (
+                  <Line label="Est. fee">{money(entry.fee)} USDT</Line>
+                )}
+                {entry.reconciledAt && (
+                  <Line label="Matched by owner">
+                    {new Date(entry.reconciledAt).toLocaleString()}
+                  </Line>
+                )}
                 <Line label="Reference">{entry.id}</Line>
                 <code>{entry.address}</code>
-                {entry.breakdown && !hide && <pre>{entry.breakdown}</pre>}
+                {entry.breakdown && !hide && (
+                  <pre className="breakdown">{entry.breakdown}</pre>
+                )}
+                {entry.kind === "Payout" && (
+                  <button
+                    className="noprint"
+                    disabled={busy}
+                    onClick={() => open("Privacy report")}
+                  >
+                    <ShieldCheck />
+                    Privacy report
+                  </button>
+                )}
                 {entry.hash && (
                   <a
                     href={"https://bscscan.com/tx/" + entry.hash}
@@ -1659,6 +1840,20 @@ export default function Home() {
                     </p>
                   )
                 )}
+                {live &&
+                  entry.kind === "Payout" &&
+                  entry.status === "Pending" &&
+                  !entry.hash &&
+                  recoveryId !== entry.id && (
+                    <button
+                      className="primary noprint"
+                      disabled={busy || hide}
+                      onClick={() => open("Reconcile payout")}
+                    >
+                      <RefreshCw />
+                      Reconcile payout
+                    </button>
+                  )}
                 <button
                   className="noprint"
                   disabled={hide}
@@ -1729,7 +1924,8 @@ export default function Home() {
               <>
                 <p>
                   Import up to 500 trading fee events in USDT. Each event ID
-                  must be unique across this workspace.
+                  must be unique across this workspace. Fees and reversals
+                  accept up to 18 decimal places.
                 </p>
                 <button onClick={() => saveFile("fees.csv", sample)}>
                   <Download />
@@ -1775,8 +1971,7 @@ export default function Home() {
                     <p>
                       {preview.rows.length} valid{" "}
                       {preview.rows.length === 1 ? "event" : "events"} ·{" "}
-                      {money(preview.rows.reduce((a, r) => a + r.share, 0))}{" "}
-                      USDT in commissions
+                      {money(preview.amount)} USDT in whole-cent commissions
                     </p>
                     {preview.errors.map((s) => (
                       <p key={s} className="error">
@@ -1786,26 +1981,42 @@ export default function Home() {
                     {!!preview.rows.length && (
                       <section aria-label="Commission calculations">
                         <h3>Commission per event</h3>
-                        <p>Each share rounds down to the nearest cent.</p>
+                        <p>
+                          Exact shares accumulate per partner. Whole cents are
+                          payable and smaller fractions carry forward.
+                        </p>
+                        {!hide && !preview.errors.length && (
+                          <Carry rows={preview.carry} preview />
+                        )}
                         <ul
                           className="event-preview"
                           tabIndex={0}
                           aria-label="Fee events"
                         >
-                          {preview.rows.map((row) => (
-                            <li key={row.id}>
-                              <div className="between">
-                                <strong>
-                                  {row.partner} · {row.id}
-                                </strong>
-                                <b>{money(row.share)} USDT</b>
-                              </div>
-                              <small>
-                                ({money(row.fees)} − {money(row.reversal)}) ×{" "}
-                                {row.rate / 100}%
-                              </small>
-                            </li>
-                          ))}
+                          {preview.rows.map((row) => {
+                            const value = displayEvent(row);
+                            return (
+                              <li key={row.id}>
+                                <div className="between">
+                                  <strong>
+                                    {row.partner} · {row.id}
+                                  </strong>
+                                  <b>{hide ? "••••" : value.share} USDT</b>
+                                </div>
+                                <small>
+                                  {hide
+                                    ? "••••"
+                                    : "(" +
+                                      value.fees +
+                                      " − " +
+                                      value.reversal +
+                                      ") × " +
+                                      value.rate +
+                                      "%"}
+                                </small>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </section>
                     )}
@@ -1835,23 +2046,41 @@ export default function Home() {
                   <div className="stack" key={partner.id}>
                     <h3>{r.p.name}</h3>
                     <code>{r.p.address}</code>
-                    {r.rows.map((row) => (
-                      <div key={row.id}>
-                        <p>
-                          {row.source} · {row.id}
-                        </p>
-                        <Line label="Fees − reversals">
-                          {money(row.fees)} − {money(row.reversal)}
-                        </Line>
-                        <Line
-                          label={
-                            hide ? "Commission" : row.rate / 100 + "% share"
-                          }
-                        >
-                          {money(row.share)} USDT
-                        </Line>
-                      </div>
-                    ))}
+                    {r.rows.map((row) => {
+                      const value = displayEvent(row);
+                      return (
+                        <div key={row.id}>
+                          <p>
+                            {row.source} · {row.id}
+                          </p>
+                          <Line label="Fees − reversals">
+                            {hide
+                              ? "••••"
+                              : value.fees + " − " + value.reversal}
+                          </Line>
+                          <Line
+                            label={
+                              hide
+                                ? "Commission"
+                                : value.rate +
+                                  "% share" +
+                                  (value.legacyRounded
+                                    ? " · legacy rounding"
+                                    : "")
+                            }
+                          >
+                            {hide ? "••••" : value.share} USDT
+                          </Line>
+                        </div>
+                      );
+                    })}
+                    <Line label="Payable now">{money(r.amount)} USDT</Line>
+                    {!hide && (
+                      <Carry
+                        rows={carry.filter((x) => x.partner === partner.id)}
+                        preview
+                      />
+                    )}
                     {r.p.verified ? (
                       <button
                         className="primary"
@@ -2001,7 +2230,11 @@ export default function Home() {
               </form>
             )}
             {busy && (
-              <p role="status">Working… Check your wallet for any requests.</p>
+              <p role="status">
+                {modal === "Reconcile payout"
+                  ? "Checking the receipt and workspace…"
+                  : "Working… Check your wallet for any requests."}
+              </p>
             )}
             {error && (
               <p className="error" role="alert">

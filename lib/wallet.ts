@@ -12,6 +12,7 @@ import {
 } from "ethers";
 import { address, token, unit, type Entry, type Book } from "./ledger";
 export class WorkspaceConflict extends Error {}
+export class RetryableSave extends Error {}
 export function signingQuotaError(error: unknown) {
   for (
     let depth = 0;
@@ -30,19 +31,29 @@ export function signingQuotaError(error: unknown) {
   return false;
 }
 export const chainId = 56;
-const pool = "0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4";
+export const pool = "0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4";
 export const rpc = () =>
   new JsonRpcProvider(
     process.env.NEXT_PUBLIC_BSC_RPC || "https://bsc-dataseed.bnbchain.org",
     56,
   );
 export async function localApi(op: string, data: object = {}) {
-  const res = await fetch("/api/book", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ op, ...data }),
-  });
-  const info = await res.json();
+  let res, info;
+  try {
+    res = await fetch("/api/book", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ op, ...data }),
+      signal: AbortSignal.timeout(30000),
+    });
+    info = await res.json();
+  } catch {
+    throw new RetryableSave(
+      "Could not reach the workspace. Refresh to check your records.",
+    );
+  }
+  if (res.status >= 500)
+    throw new RetryableSave(info.error ?? "Workspace unavailable.");
   if (res.status === 409) throw new WorkspaceConflict(info.error);
   if (!res.ok) throw Error(info.error);
   return info;
