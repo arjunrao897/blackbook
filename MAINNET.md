@@ -1,32 +1,67 @@
-# Blackbook private payment test
+# Blackbook mainnet test
 
-Estimate captured on 23 December 2026 around 14:30 UTC for BNB Smart Chain (56). No transfer, approval or deposit was submitted. Turnkey sign-in options loaded on the hosted site. Account enrollment, recovery and actual settlement are unverified.
+[Project overview](README.md) · [Live demo](https://blackbook-iota.vercel.app) · [Inspect the private payout](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12)
 
-## Funding
+## What was tested
 
-For a **1 USDT** private payment, start with **2 BEP-20 USDT and 0.0002 BNB** at the verified sender wallet. For a **5 USDT** payment, use **6 BEP-20 USDT and 0.0002 BNB** instead. The BNB reserve is approximately four times the simulated gas cost. The receiving wallet needs no BNB to check its private balance. Both examples exclude the cost of transferring funds into the sender from an exchange, cashing out, other withdrawals and wallet-provider billing.
+On December 24, 2026, a trading platform and an affiliate used two separate, controlled MetaMask accounts on BNB Smart Chain (56). Both started with zero private USDT. The trading fees were synthetic. The approval, deposit, payout and withdrawal were real transactions.
 
-| Component | Estimate |
-|---|---:|
-| BNB gas price | 0.05 gwei |
-| Initial USDT approval | 46,576 gas |
-| Deposit of 2 USDT | 901,092 gas |
-| Approval and deposit of 2 USDT | 0.0000473834 BNB |
-| Approval and deposit of 6 USDT | 0.000047384 BNB |
-| Hinkal API transfer quote | 0.020721662404220072 USDT + 0.10% |
-| Private debit for 1 USDT sent | about 1.02172 USDT |
-| Private debit for 5 USDT sent | about 5.02572 USDT |
+The platform registered a verified affiliate with a 10% commission. The [test CSV](examples/mainnet-test.csv) contained one event with 15.00 USDT in fees and no reversal. Blackbook calculated a **1.50 USDT** commission. The operator chose the individual payout, reviewed the fee and signed the Hinkal transfer. The same CSV could not be imported a second time.
 
-The app rounds fee estimates up to cents. Both example transfers would display a 0.03 USDT fee. The remaining USDT stays in the sender’s shielded balance subject to actual fees. The relayer covers on-chain submission of the private transfer through its USDT fee. Avoid counting BNB gas a second time.
+| Step | Evidence | Result |
+| --- | --- | --- |
+| Approve | BEP-20 approval receipt | Exact allowance of 2.00 USDT to the Hinkal contract |
+| Shield | Deposit receipt and treasury wallet | 2.00 USDT private credit, no remaining allowance |
+| Pay | [Relayed transaction in block 141165225](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) | Successful contract call, one public USDT transfer for the relayer fee |
+| Reconcile | Affiliate reconnected and refreshed the Hinkal balance | 0.00 → 1.50 USDT private, with no public USDT credit at this point |
+| Withdraw | Withdrawal receipt and affiliate wallet | 1.00 USDT public credit, with zero BNB in the affiliate wallet |
 
-## Evidence and limits
+## Check the public receipt
 
-An unfunded ephemeral wallet opened a real Hinkal API session and obtained a chain 56 Transact quote in USDT. Hinkal built an unsigned deposit transaction for simulation. The BNB Chain public RPC and PublicNode both returned 901,092 gas for the 2 USDT deposit using eth_estimateGas with temporary balance and allowance overrides. The 6 USDT estimate used PublicNode. No blockchain state was changed. Estimates can change with the sender, allowance, gas market, fee rates, screening or provider limits. This exercise does not establish a contractual minimum.
+With Node.js 24 and dependencies installed, run the following command. It only reads the public chain and requires no wallet or account.
 
-Before spending, verify both accounts, reconnect them and compare addresses. Fund only the sending wallet's own public address, never the pool contract. Select Deposit and check approvals, network and gas. Wait for a private balance, then use Send to the second controlled address. Review the fresh fee before signing. Save the hash, check chain confirmation and confirm the recipient's private balance separately. Stop if submission is unclear and reconcile the original record before retrying.
+```sh
+node scripts/verify-payout.mjs
+```
 
-[Hinkal deposit](https://hinkal.io/docs/hinkal-api-api-reference-deposit) · [Hinkal fees](https://hinkal.io/docs/hinkal-api-api-reference-get-fee) · [Hinkal transfer](https://hinkal.io/docs/hinkal-api-api-reference-transfer)
+The [verification script](scripts/verify-payout.mjs) checks chain ID, block, transaction status, the [Hinkal contract](https://bscscan.com/address/0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4) and the single [USDT](https://bscscan.com/token/0x55d398326f99059fF775485246999027B3197955) transfer from that contract to the relayer. Set `BSC_RPC_URL` to use a different BNB Chain RPC provider.
 
-## Hosted verification
+The public receipt does **not** identify the affiliate or establish the private credit amount. During the test we compared the known wallet addresses with the payout input and event logs. Neither appeared as a literal address. We independently checked the recipient's private balance through Blackbook. This is evidence for one transaction, not a guarantee against inference from timing or other information.
 
-On 23 December 2026 at 16:18 UTC, the deployed site passed an unfunded browser-wallet session check on BNB Chain. For a separate off-chain simulation, Hinkal built a fresh unsigned 2 USDT deposit. Both BNB RPC providers estimated 901,080 gas with simulated balances and allowance. With the earlier approval estimate of 46,576 gas and the refreshed price of 0.05 gwei, the combined estimate was 0.0000473828 BNB. The refreshed Hinkal quote was 0.020715331849925581 USDT plus 10 basis points. Request another quote when ready to sign.
+The deposit and withdrawal are public. We keep their hashes and the test account addresses separate from the public payout report to avoid mapping the two wallets to one another.
+
+## Cost and reconciliation
+
+| Cost | Paid by | Measured amount |
+| --- | --- | ---: |
+| Approval and deposit gas | Treasury | 0.0000465426 BNB |
+| Private payout relay | Treasury | 0.022539090924559671 USDT |
+| Withdrawal relay | Affiliate | 0.022040091925560673 USDT |
+| **Combined relay fees** | **Both accounts** | **0.044579182850120344 USDT** |
+
+The relay fees cover on-chain submission of those two operations. The affiliate received the full 1.50 USDT commission. The platform paid the payout fee separately. The withdrawal fee came from the affiliate’s private balance. This run used no Turnkey signatures.
+
+| Balance after the test | USDT, rounded to six decimals |
+| --- | ---: |
+| Treasury private balance | 0.477461 |
+| Affiliate private balance | 0.477960 |
+| Affiliate public withdrawal | 1.000000 |
+| Combined relay fees | 0.044579 |
+| **Total accounted for** | **2.000000** |
+
+Blackbook rounds estimated fees up and truncates displayed private balances to cents. Both private balances therefore displayed **0.47 USDT**. The table reconciles the full deposit including fractional cents.
+
+## Reproducing the test
+
+Use [Demo mode](README.md#try-a-payout-without-a-wallet) for a no-cost review. The following steps spend real assets and are optional.
+
+1. Use two accounts you control. Connect each using **Connect browser wallet**, check the network and full account addresses, test reconnection and record both opening balances. Disconnect between accounts.
+2. Fund only the treasury's own public account with BEP-20 USDT and native BNB for gas. This run shielded 2.00 USDT. Check fresh estimates before signing. Never transfer directly to the token or pool contract.
+3. In the treasury workspace choose **Wallet → Deposit**. Check the approval amount, wait for the deposit to confirm and refresh the private balance.
+4. Register the second account as partner `mm_affiliate` at 10%. Check its full address independently. Import the [mainnet test CSV](examples/mainnet-test.csv) once into a fresh workspace.
+5. Open that partner's commission, verify **Private to private**, the 1.50 USDT amount and the current fee. Authorize once. Check the original transaction after three confirmations, then confirm the private balance change in the recipient workspace.
+6. From the recipient workspace, review a 1.00 USDT **Private to public** withdrawal to a controlled address. Allow for the fresh fee. Confirm the public credit and the remaining private balance.
+
+Stop on any uncertain outcome. Check the original transaction and both wallets before proceeding. Never create a new event to retry a commission.
+
+[Hinkal deposit](https://hinkal.io/docs/hinkal-api-api-reference-deposit) · [Private transfer](https://hinkal.io/docs/hinkal-api-api-reference-transfer) · [Withdrawal](https://hinkal.io/docs/hinkal-api-api-reference-withdraw) · [Fee quote](https://hinkal.io/docs/hinkal-api-api-reference-get-fee)

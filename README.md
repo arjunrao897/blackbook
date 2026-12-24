@@ -1,74 +1,89 @@
 # Blackbook
 
-A business wallet for trading platforms that pay partners a share of trading fees. This standalone Next.js app targets the [Hinkal track](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon). It uses BNB Smart Chain mainnet (56) and BEP-20 USDT (18 decimals). The initial workspace contains fictional records. No real funds are required for the demo.
+**Private USDT affiliate payouts for trading platforms on BNB Smart Chain.**
 
-## Run and test
+[Try the demo](https://blackbook-iota.vercel.app) · [Watch the 77-second pitch](https://github.com/arjunrao897/blackbook/raw/refs/heads/main/docs/blackbook-pitch.mp4) · [Inspect the payout on BscScan](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) · [Mainnet results](MAINNET.md)
 
-Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For a production build, run `npm run build` and `npm start`. Use localhost or HTTPS. The browser needs a secure context for passkeys and random UUIDs. Keep a single instance with a persistent disk for the default SQLite database.
+A trading platform needs a record of how it calculated each commission. Paying affiliates directly from a public treasury can also give competitors a map of its partner network. Blackbook keeps the calculation in the platform’s workspace and settles the commission through the Hinkal API.
 
-- `npm test` runs unit tests, including a mock relay. `npm run check` checks types.
-- After `npm run build`, run `node tests/recovery.mjs` to test the authenticated recovery form and a signing quota refusal. It starts a local server on port 3294, creates a disposable SQLite workspace and mocks Hinkal.
-- With the app on localhost port 3000, run `npm run ui` for Chromium workflows and screenshots, followed by `npm run auth` for local server authentication and isolation. Set CHROME_PATH if Chromium is outside /usr/bin. Auth tests create random empty workspaces in your local test database.
-- Optional `npm run live-read` uses an ephemeral EVM test signer in Chromium, opens a real Hinkal session, requests a balance and fee quote, checks the insufficient funds guard, and disconnects. It refuses any transaction signature. `npx tsx tests/hinkal-read.ts` checks the same API from Node without the UI.
+Built for the **Hinkal · Private Transactions on BNB Chain** track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon).
 
-## Vercel test deployment
+![Blackbook demo dashboard with a fictional treasury, cash flow and recent partner transactions](docs/dashboard.png)
 
-The test deployment is [blackbook-iota.vercel.app](https://blackbook-iota.vercel.app). It uses a dedicated Next.js project on Node.js 24 and private Vercel Blob storage in iad1. The production deployment uses the two public Turnkey settings and a production-only Blob connection with short-lived OIDC credentials. No Git remote is connected. Local changes need a separate deployment.
+## Try a payout without a wallet
 
-For a new deployment, set the public Turnkey variables before building. Connect a dedicated private Blob store to expose BLOB_STORE_ID on the server, or provide a dedicated PostgreSQL connection via DATABASE_URL. Use only one of the two. Switching storage requires migrating business records and reconciling pending payments first. A Vercel deployment with missing or inaccessible storage keeps the demo usable and disables live sign-in.
+The [live app](https://blackbook-iota.vercel.app) opens in **Demo mode**. The sample records live in your browser. These steps use simulated balances and require no signatures.
 
-For an authorized test site, set BLACKBOOK_TEST_ORIGIN to the exact HTTPS origin. Run `npm run ready` to check storage and the Turnkey email and passkey controls without signing up. This test requires the browser to be able to open the URL. The API returns only storage connectivity and configuration flags. Run `npm run auth` to test wallet isolation, writes, version conflicts and reconnect and `npm run live-read` for Hinkal. Those two checks create test records. Run `node tests/chain-read.mjs` to check BNB RPC access, network ID, deployed Hinkal address, bytecode and USDT decimals from the test origin. They use random wallets without funds and send no payments. Use a stable origin for passkeys and test recovery before any deposit.
+1. Open **Payouts → Import fees**. Enter a source such as `December trading fees` and paste the [example CSV](examples/demo-fees.csv) into **CSV preview**.
 
-## Demo walkthrough
+   ```csv
+   event_id,partner_id,fees,reversals
+   bb-demo-001,prism,15.00,0.00
+   ```
 
-1. The Overview shows a private balance, cash flow and recent transactions. Use the eye to mask amounts on the dashboard. This is a display choice only. All demo records are stored in this browser.
-2. Open Payouts and inspect a commission. Five partners have unpaid commissions. Four can be paid. Harbor Labs is held. Open the review to see the exact set and fee estimate. Confirmation simulates settlement and updates the transaction history. Review a transaction to print an individual statement.
-3. Download the CSV template from Import fees. Supply a source and period. Rates are captured at import, using the current partner agreement. Each row computes (fees minus reversals) times rate, rounded down to cents per event. IDs are unique across the workspace. The whole import waits if any row fails validation.
-4. Partners lets you create IDs and commission rates. A changed wallet must be independently verified again. Verification is an operator attestation. There is no automated ownership proof.
-5. Create, print and manually reconcile invoices. Export transactions from the dashboard or filter before exporting in Transactions. Settings resets demo data only.
+2. Check that Prism Finance earns **1.50 USDT** at its 10% rate. Select **Import events**.
+3. Open **Prism Finance → Review payout**. Check the destination, commission and estimated fee, then select **Confirm demo payment**.
+4. Open the new payout in **Transactions** to inspect the calculation. Return to **Payouts** and import the same file again. Blackbook flags the duplicate and blocks the import.
 
-## Live configuration
+**Settings → Reset demo** restores the original sample data. Use **Demo mode → Connect browser wallet** only if you intend to switch to a separate mainnet workspace.
 
-Select Demo mode or open Wallet and choose Connect wallet. A supported injected EVM wallet works without Turnkey. The first signature signs in to this server. A second creates a read session with Hinkal. Reloading returns to the demo until the same wallet signs in again. This is a single-owner workspace. No production account or organization is included.
+## What happened on mainnet
 
-Copy .env.example to .env.local for optional provider configuration. Rebuild after editing public variables.
+On **December 24, 2026**, two controlled MetaMask accounts completed the full affiliate flow on BNB Smart Chain, chain ID **56**. We used [synthetic fee data](examples/mainnet-test.csv) and settled in **real BEP-20 USDT**. The affiliate began with zero BNB.
 
-- **Embedded wallets** — In the [Turnkey dashboard](https://app.turnkey.com), configure a dedicated organization, enable Embedded Wallets Auth Proxy, add the actual app origin and passkey relying-party domain, enable desired sign-in options, and configure Ethereum account creation. Set NEXT_PUBLIC_ORGANIZATION_ID and NEXT_PUBLIC_AUTH_PROXY_CONFIG_ID. See the [provider guide](https://docs.turnkey.com/solutions/embedded-wallets/integration-guide/react/getting-started). Verify backup sign-in and recovery with zero funds before use. Keep private keys and API secrets out of browser variables.
-- **Database** — Local instances without either remote store use .data/books.sqlite. Private Blob uses hashed wallet paths, uncached reads and conditional ETag writes. Session records expire logically. Expired objects may remain until removed. For Supabase, first run supabase.sql in a dedicated project using the table owner, then set DATABASE_URL on the server to the corresponding TLS connection. Ensure the server trusts the provider CA and the database owner can create tables. Never expose the session or workspace tables through a public API. Vercel requires persistent remote storage. The PostgreSQL path was tested over TLS with an isolated PostgreSQL 17 instance. Verify the hosted environment separately.
-- **Chain** — NEXT_PUBLIC_BSC_RPC can override the public BNB Chain RPC. Use an endpoint appropriate for a browser. The [Hinkal API](https://hinkal.io/docs/hinkal-api-description-authentication) supports standard wallet-authorized operations without a partner secret.
+| Step | Observed result |
+| --- | --- |
+| Treasury deposit | Approved exactly 2.00 USDT and shielded 2.00 USDT through Hinkal. Remaining allowance was zero. |
+| Commission calculation | 15.00 USDT in trading fees, zero reversals and a 10% share produced one 1.50 USDT commission. |
+| [Private payout](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) | The affiliate’s private balance rose from 0.00 to **1.50 USDT**. The treasury’s outstanding commission returned to zero. |
+| Duplicate protection | Reimporting the same event produced `Row 2 · Duplicate event ID.` |
+| Public withdrawal | The affiliate received **1.00 USDT** publicly and still held zero BNB. |
 
-### Turnkey setup helper
+**Measured cost for this run** was **0.0000465426 BNB** in approval and deposit gas, plus **0.044579 USDT** in combined Hinkal relay fees. MetaMask handled signing without Turnkey. Fees vary with the network and quote.
 
-In the dedicated Blackbook organization, enable Auth Proxy under Embedded Wallets → Configuration, select email OTP and passkeys, and save. Use your actual origin and a stable relying-party domain. Email OTP is useful for checking access on a temporary preview before enrolling a passkey on a long-lived domain.
+The [payout transaction](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) shows the relayer calling Hinkal. Neither test wallet address appeared in its input or logs. The public receipt verifies execution. We verified the **1.50 USDT** credit separately by reconnecting the recipient wallet and checking its private balance. [See the calculation and evidence limits](MAINNET.md).
 
-Run `npm run turnkey -- PUBLIC_AUTH_PROXY_CONFIG_ID` with the public UUID from the dashboard. You can append the expected public organization UUID as a second argument to check it independently. The helper uses the [Wallet Kit configuration endpoint](https://docs.turnkey.com/api-reference/auth-proxy/wallet-kit-config) to look up the organization and check for enabled providers. It fills in .env.local and refuses to overwrite a different organization. Rebuild and restart, then confirm Blackbook opens the same empty wallet across two sign-ins. Never supply a private key, OTP, seed phrase or signing API secret to this helper.
+## What stays private
 
-See the [BNB Chain test budget](MAINNET.md) before funding any wallet.
+| Observer | What they can see |
+| --- | --- |
+| Public chain observer | The deposit account and amount, the relayer’s interaction with Hinkal, relay fees, timing, and the public withdrawal recipient and amount. The private payout hides the direct wallet link and commission amount. |
+| Trading platform | Partner identity, verified destination, agreed rate, source events, payment records and receipts. |
+| Affiliate | Their private balance and any statement the platform shares with them. |
+| Workspace administrators | The off-chain records stored by the application. Access to the database and exported reports requires protection. |
 
-## Payment boundaries
+Timing and distinctive amounts can still suggest relationships. We omit the deposit and withdrawal links from this public report because publishing them together would identify both test wallets.
 
-The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. Transfers, payouts and withdrawals require a successful signature followed by a version-checked reservation before the relay request. Deposits reserve before token approval. After a workspace conflict, Blackbook can retry saving a result against the same unchanged reservation. This never repeats the relay request. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).
+## How it works
 
-### Signing failures and pending payouts
+- **Partner controls.** A wallet change puts the partner on hold until the operator verifies it again. Verification is an operator attestation.
+- **Commission ledger.** Each event saves its rate at import. Blackbook calculates `(fees − reversals) × rate` in integer cents and rounds down per event. A single invalid row blocks the whole file.
+- **Hinkal settlement.** The wallet authorizes a session and signs individual operations. Blackbook uses Hinkal’s deposit, private transfer and withdrawal endpoints. Batch payouts run sequentially and can partially settle.
+- **Reconciliation.** Blackbook checks for three confirmations. A missing hash leaves an uncertain payment locked. Check the original payment and both balances before taking further action.
 
-If Turnkey pauses signing, check the existing organization's usage in Account Settings. Reconnecting can require new signatures. Keep the original fee event. A new event ID can duplicate the commission.
+| Implementation | Source |
+| --- | --- |
+| Dashboard, partners, CSV preview, payouts, invoices and receipts | [Next.js interface](app/page.tsx) |
+| Fee calculations, holds and duplicate checks | [Ledger](lib/ledger.ts) |
+| Wallet connection, Hinkal sessions, quotes and signed operations | [Wallet integration](lib/wallet.ts) |
+| Wallet authentication and versioned storage | [Workspace API](app/api/book/route.ts) · [Storage adapters](lib/workspace-store.ts) |
+| Conflict handling and restricted recovery | [Settlement](lib/settlement.ts) · [Recovery checks](lib/payout-recovery.ts) |
 
-A missing hash alone cannot establish that a payment failed. Check the original signing result, relay requests, wallet history and both balances. Leave any uncertain submission locked. For an independently verified signing rejection before submission, a server-side incident approval can enable **Restore unpaid commission** in the authenticated owner's transaction details. This action checks the original payout and workspace revision, retains the failed attempt and restores the original commission. It sends no funds. Remove the incident approval after recovery.
+## Run locally
 
-A public deposit reveals its funding endpoint and amount. A deposit can require a separate USDT approval and BNB gas. A withdrawal reveals its recipient and amount. Private transfers shield the public link and amount, but timing, business records and endpoints can still disclose information. The app stores names, addresses, invoices, fee events and transaction records in the workspace database. Those records are readable by database administrators. Keep production records out of the demo and restrict exports.
+Use **Node.js 24** and npm. Demo mode needs no API key, database setup or funded wallet.
 
-A live invoice defaults to a public address. A Hinkal receive address can be requested instead. Check the displayed expiry, screening and settlement fees before sharing. The QR contains only the address. Payment reconciliation is manual. The dashboard reflects recorded activity and excludes unrelated wallet history.
+```sh
+git clone https://github.com/arjunrao897/blackbook.git
+cd blackbook
+npm ci
+npm run dev
+```
 
-## Before handling funds
+Open [localhost:3000](http://localhost:3000). Run `npm test`, `npm run check` and `npm run build` to verify the code. See [setup and testing](docs/SETUP.md) for browser tests, storage, deployment and optional embedded wallets.
 
-This build is an integration prototype. The live read path was tested with a temporary signer. The hosted Turnkey configuration returned email and passkey options. Production passed storage, wallet authentication, concurrent update, reconnect and unfunded Hinkal balance and quote tests. Actual account enrollment, passkey recovery, hosted PostgreSQL, receive addresses and funded transactions still require verification. Test with two controlled wallets, record the fresh quote, explicitly approve the spending amount and gas, verify the recipient credit and reconnect both sides. No funds were moved during development.
+## Current scope
 
-Before commercial operation add independent transaction simulation and deposit calldata verification, provider attestation checks, hardened authorization for multi-user approvals, audit logging, request throttling, tested recovery and backups, and a financial security review. Pending entries cannot be automatically reconciled after a lost relay response. Quote estimates round upward to cents. Only the flat relay fee is passed as an explicit fee amount. Verify final token deltas before relying on the accounting.
+Blackbook is a hackathon prototype. Trading data comes from CSV exports. Live exchange ingestion and multi-user approvals are outside this build. The mainnet run used **MetaMask**. Turnkey email and passkey sign-in are optional and depend on the organization’s signing quota.
 
-## Submission
-
-The [track brief](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) requires a mainnet flow. The simulation and read-only checks do not satisfy that requirement. For a submission, include the live app, source repository, introductory X post and pitch video. Keep private amounts, full partner details and keys out of public artifacts.
-
-## Walkthrough
-
-With the server running on port 3000, run `node tests/walkthrough.mjs` to produce a captioned 50-second demo from Chromium captures. It uses the demo workspace, Playwright and FFmpeg with libx264. The video is written to test-results/blackbook.mp4. It illustrates simulated payouts.
+The source includes a tested fix for pre-submission signing failures and a restricted recovery flow. The hosted demo currently runs the earlier release. The mainnet test above used that release. The application has not undergone an independent security audit.
