@@ -36,7 +36,22 @@ async function login() {
 }
 const b = await login();
 assert.equal(b.version, 0);
-const book = { ...b, name: "Test workspace" };
+// Exercise conditional writes after Blob starts compressing GET responses.
+// Tiny, empty workspaces can pass while existing transaction ledgers fail.
+const book = {
+  ...b,
+  name: "Test workspace",
+  entries: Array.from({ length: 16 }, (_, index) => ({
+    id: crypto.randomUUID(),
+    kind: "Deposit",
+    status: "Failed",
+    name: "Synthetic workspace test",
+    amount: 100 + index,
+    fee: 0,
+    at: Date.now(),
+    address: owner,
+  })),
+};
 assert.equal((await call("save", { owner: "another", book })).status, 401);
 assert.equal((await call("save", { owner, book })).status, 200);
 assert.equal((await call("save", { owner, book })).status, 409);
@@ -59,5 +74,26 @@ assert.equal(
   competitors[attempts.findIndex((r) => r.status === 200)],
 );
 assert.equal(final.version, 2);
+assert.deepEqual(final.entries, book.entries);
+let current = final;
+for (let version = 3; version <= 8; version++) {
+  const next = { ...current, name: "Revision " + version };
+  const response = await call("save", { owner, book: next });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { version });
+  current = { ...next, version };
+}
 await call("disconnect");
-console.log("Wallet sign-in, isolation, concurrency and reconnect passed.");
+const afterReconnect = await login();
+assert.deepEqual(afterReconnect, current);
+const changed = { ...afterReconnect, name: "Saved after reconnect" };
+const saved = await call("save", { owner, book: changed });
+assert.equal(saved.status, 200);
+assert.deepEqual(await saved.json(), { version: 9 });
+assert.equal((await call("save", { owner, book: afterReconnect })).status, 409);
+await call("disconnect");
+assert.deepEqual(await login(), { ...changed, version: 9 });
+await call("disconnect");
+console.log(
+  "Large workspace, isolation, concurrent writers, reconnect at version 8 and durable save to 9 passed.",
+);

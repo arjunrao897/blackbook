@@ -86,4 +86,4 @@ Open [localhost:3000](http://localhost:3000). Run `npm test`, `npm run check` an
 
 Blackbook is a hackathon prototype. Trading data comes from CSV exports. Live exchange ingestion and multi-user approvals are outside this build. The mainnet run used **MetaMask**. Turnkey email and passkey sign-in are optional and depend on the organization’s signing quota.
 
-The source includes a tested fix for pre-submission signing failures and a restricted recovery flow. The hosted demo currently runs the earlier release. The mainnet test above used that release. The application has not undergone an independent security audit.
+The hosted app includes fixes for pre-submission signing failures and version conflicts when saving larger workspaces in Vercel Blob. The funded test above used an earlier release. The application has not undergone an independent security audit.

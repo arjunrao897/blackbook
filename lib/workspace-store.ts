@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
-import { get, put, del, list, BlobPreconditionFailedError } from "@vercel/blob";
+import {
+  get,
+  head,
+  put,
+  del,
+  list,
+  BlobPreconditionFailedError,
+} from "@vercel/blob";
 import { blank, type Book } from "./ledger";
 
 export type WorkspaceStore = {
@@ -64,26 +71,31 @@ function blobStore(): WorkspaceStore {
       return (await read<Book>(pathFor(owner)))?.data ?? blank();
     },
     async save(owner, book) {
-      // First write must create a new object. Subsequent writes must atomically
-      // match the exact revision just read, even across Vercel instances.
       const path = pathFor(owner);
-      const current = await read<Book>(path);
-      if ((current?.data.version ?? 0) !== book.version) return false;
+      // A compressed GET can have a different ETag from the stored object.
+      // Pin the storage ETag BEFORE reading the revision. Any concurrent write
+      // after this point invalidates ifMatch, even between HEAD and GET.
+      let etag: string | undefined;
+      if (book.version !== 0) {
+        etag = (await head(path)).etag;
+        if (!etag || etag.startsWith("W/"))
+          throw Error("Missing strong Blob ETag");
+        const current = await read<Book>(path);
+        if (!current || current.data.version !== book.version) return false;
+      }
       try {
         await put(
           path,
           JSON.stringify({ ...book, version: book.version + 1 }),
           {
             ...options,
-            ...(current
-              ? { ifMatch: current.etag }
-              : { allowOverwrite: false }),
+            ...(etag ? { ifMatch: etag } : { allowOverwrite: false }),
           },
         );
         return true;
       } catch (error) {
         if (error instanceof BlobPreconditionFailedError) return false;
-        if (!current && (await read<Book>(path))) return false;
+        if (!etag && (await read<Book>(path))) return false;
         throw error;
       }
     },
