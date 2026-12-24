@@ -78,10 +78,12 @@ import {
   type Hinkal,
   type Quote,
   charge,
+  signingQuotaError,
   localApi,
   login,
   browserSigner,
 } from "../lib/wallet";
+import { finishEntry } from "../lib/settlement";
 const Embedded = dynamic(() => import("./embedded"), {
   ssr: false,
   loading: () => <p>Loading Turnkey…</p>,
@@ -120,6 +122,8 @@ function readDemo() {
 }
 const id = () => crypto.randomUUID();
 function errorText(e: unknown) {
+  if (signingQuotaError(e))
+    return "Turnkey has paused signing for this organization. Ask your admin to check the signing quota in Account Settings.";
   const m = e instanceof Error ? e.message : "Please try again.";
   if (/rejected|denied/i.test(m)) return "Wallet request cancelled.";
   return m.length > 190
@@ -192,6 +196,7 @@ export default function Home() {
   const [book, setBook] = useState<Book>(),
     [page, setPage] = useState<Page>("Overview"),
     [live, setLive] = useState<Hinkal>(),
+    [recoveryId, setRecoveryId] = useState<string>(),
     [balance, setBalance] = useState<number>(),
     [hide, mask] = useState(false),
     [menu, toggle] = useState(false),
@@ -378,6 +383,7 @@ export default function Home() {
       result.live.logout = logout;
       setBalance(funds);
       setLive(result.live);
+      setRecoveryId(result.recoveryId);
       setBook(result.book);
       search("");
       filterBy("All");
@@ -393,6 +399,7 @@ export default function Home() {
       await live?.logout?.();
       setBook(readDemo());
       setLive(undefined);
+      setRecoveryId(undefined);
       setBalance(undefined);
       setDraft([]);
       go("Overview");
@@ -523,30 +530,51 @@ export default function Home() {
           current = reserved;
           continue;
         }
-        current = await commit(reserved);
+        let recorded = false;
         let sent = false;
+        let hash: string | undefined;
+        const finish = () =>
+          finishEntry(current, t, hash, commit, () =>
+            localApi("reload", { owner }),
+          );
         try {
-          const hash = await live.send(t, quote, () => {
-            sent = true;
-            setBalance(undefined);
-          });
-          current = await commit({
-            ...current,
-            entries: current.entries.map((e) =>
-              e.id === t.id ? { ...e, status: "Submitted", hash } : e,
-            ),
-          });
+          hash = await live.send(
+            t,
+            quote,
+            () => {
+              sent = true;
+              setBalance(undefined);
+            },
+            async () => {
+              current = await commit(reserved);
+              recorded = true;
+            },
+          );
+          current = await finish();
+          setBook(current);
         } catch (e) {
           open("");
           if (!sent) {
-            await commit({
-              ...current,
-              entries: current.entries.map((e) =>
-                e.id === t.id ? { ...e, status: "Failed" } : e,
-              ),
-            });
+            if (recorded) {
+              try {
+                setBook(await finish());
+              } catch {
+                throw Error(
+                  "Payment stopped before submission. The record could not be updated. Reconnect and check it before continuing.",
+                );
+              }
+            }
+            if (!deposit && signingQuotaError(e))
+              throw Error(
+                "Turnkey signature limit reached. This payment was not submitted. Ask your admin to check billing before trying again.",
+              );
             throw e;
           }
+          if (hash)
+            throw Error(
+              "Submitted but not saved. Do not resend. Check BscScan with this hash " +
+                hash,
+            );
           throw Error(
             "Submission uncertain. Do not resend. Check the original wallet and reconcile this pending record.",
           );
@@ -1585,12 +1613,51 @@ export default function Home() {
                     View on BscScan ↗
                   </a>
                 )}
-                {!demo && (
-                  <p>
-                    {entry.status === "Pending"
-                      ? "Unresolved submission. Do not resend. Check your wallet history."
-                      : "Chain confirmation alone does not verify the recipient’s private balance. Confirm receipt separately."}
-                  </p>
+                {!demo &&
+                entry.status === "Pending" &&
+                recoveryId === entry.id &&
+                !entry.hash ? (
+                  <form
+                    className="noprint"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      run(async () => {
+                        const updated: Book = await localApi(
+                          "releaseUnsigned",
+                          { owner, reference: entry.id, version: b.version },
+                        );
+                        setBook(updated);
+                        setRecoveryId(undefined);
+                        go("Payouts");
+                        notify(
+                          "Original commission restored. No payment was sent.",
+                        );
+                      });
+                    }}
+                  >
+                    <p>
+                      Turnkey rejected this signature. Restore the original
+                      commission only if you verified that no payment was
+                      submitted. This marks the attempt as failed and keeps its
+                      history.
+                    </p>
+                    <label className="check">
+                      <input type="checkbox" required disabled={busy || hide} />
+                      I verified that this payment was never submitted.
+                    </label>
+                    <button className="primary" disabled={busy || hide}>
+                      Restore unpaid commission
+                    </button>
+                  </form>
+                ) : (
+                  !demo && (
+                    <p>
+                      {entry.failure ??
+                        (entry.status === "Pending"
+                          ? "Unresolved submission. Do not resend. Check your wallet history."
+                          : "Chain confirmation alone does not verify the recipient’s private balance. Confirm receipt separately.")}
+                    </p>
+                  )
                 )}
                 <button
                   className="noprint"

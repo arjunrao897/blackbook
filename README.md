@@ -7,6 +7,7 @@ A business wallet for trading platforms that pay partners a share of trading fee
 Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For a production build, run `npm run build` and `npm start`. Use localhost or HTTPS. The browser needs a secure context for passkeys and random UUIDs. Keep a single instance with a persistent disk for the default SQLite database.
 
 - `npm test` runs unit tests, including a mock relay. `npm run check` checks types.
+- After `npm run build`, run `node tests/recovery.mjs` to test the authenticated recovery form and a signing quota refusal. It starts a local server on port 3294, creates a disposable SQLite workspace and mocks Hinkal.
 - With the app on localhost port 3000, run `npm run ui` for Chromium workflows and screenshots, followed by `npm run auth` for local server authentication and isolation. Set CHROME_PATH if Chromium is outside /usr/bin. Auth tests create random empty workspaces in your local test database.
 - Optional `npm run live-read` uses an ephemeral EVM test signer in Chromium, opens a real Hinkal session, requests a balance and fee quote, checks the insufficient funds guard, and disconnects. It refuses any transaction signature. `npx tsx tests/hinkal-read.ts` checks the same API from Node without the UI.
 
@@ -46,7 +47,13 @@ See the [BNB Chain test budget](MAINNET.md) before funding any wallet.
 
 ## Payment boundaries
 
-The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. The app reserves each row with a versioned write before submitting it. A pending row with no hash needs manual reconciliation. Never resend on an ambiguous failure. Refresh before initiating another payout. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).
+The signing session requests EIP-712 mode. A per-operation signature authorizes each transfer. A batch is sequential and may only partly settle. Transfers, payouts and withdrawals require a successful signature followed by a version-checked reservation before the relay request. Deposits reserve before token approval. After a workspace conflict, Blackbook can retry saving a result against the same unchanged reservation. This never repeats the relay request. Three confirmations mark a chain transaction confirmed. The recipient should check their Hinkal private balance separately. The browser uses the wallet address to route via the [transfer API](https://hinkal.io/docs/hinkal-api-api-reference-transfer).
+
+### Signing failures and pending payouts
+
+If Turnkey pauses signing, check the existing organization's usage in Account Settings. Reconnecting can require new signatures. Keep the original fee event. A new event ID can duplicate the commission.
+
+A missing hash alone cannot establish that a payment failed. Check the original signing result, relay requests, wallet history and both balances. Leave any uncertain submission locked. For an independently verified signing rejection before submission, a server-side incident approval can enable **Restore unpaid commission** in the authenticated owner's transaction details. This action checks the original payout and workspace revision, retains the failed attempt and restores the original commission. It sends no funds. Remove the incident approval after recovery.
 
 A public deposit reveals its funding endpoint and amount. A deposit can require a separate USDT approval and BNB gas. A withdrawal reveals its recipient and amount. Private transfers shield the public link and amount, but timing, business records and endpoints can still disclose information. The app stores names, addresses, invoices, fee events and transaction records in the workspace database. Those records are readable by database administrators. Keep production records out of the demo and restrict exports.
 

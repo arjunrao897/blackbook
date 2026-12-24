@@ -11,6 +11,24 @@ import {
   type Eip1193Provider,
 } from "ethers";
 import { address, token, unit, type Entry, type Book } from "./ledger";
+export class WorkspaceConflict extends Error {}
+export function signingQuotaError(error: unknown) {
+  for (
+    let depth = 0;
+    depth < 5 && error && typeof error === "object";
+    depth++
+  ) {
+    const detail = error as { message?: string; cause?: unknown };
+    if (
+      /allotted quota|signing is disabled|signing quota/i.test(
+        detail.message ?? "",
+      )
+    )
+      return true;
+    error = detail.cause;
+  }
+  return false;
+}
 export const chainId = 56;
 const pool = "0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4";
 export const rpc = () =>
@@ -25,6 +43,7 @@ export async function localApi(op: string, data: object = {}) {
     body: JSON.stringify({ op, ...data }),
   });
   const info = await res.json();
+  if (res.status === 409) throw new WorkspaceConflict(info.error);
   if (!res.ok) throw Error(info.error);
   return info;
 }
@@ -49,13 +68,14 @@ export async function login(signer: Signer) {
     )
   )
     throw Error("Sign-in domain mismatch.");
-  const book: Book = await localApi("login", {
-    owner,
-    signature: await signer.signMessage(msg),
-  });
+  const { recoveryId, ...book }: Book & { recoveryId?: string } =
+    await localApi("login", {
+      owner,
+      signature: await signer.signMessage(msg),
+    });
   const live = new Hinkal(signer, owner);
   await live.open();
-  return { book, live };
+  return { book, live, recoveryId };
 }
 export type Quote = { flat: string; bps: number; at: number };
 export function charge(amount: number, q: Quote) {
@@ -245,7 +265,12 @@ export class Hinkal {
     )
       throw Error("Wallet changed. Reconnect.");
   }
-  async send(t: Entry, q: Quote, broadcasting: () => void) {
+  async send(
+    t: Entry,
+    q: Quote,
+    broadcasting: () => void,
+    reservePayment: () => Promise<void>,
+  ) {
     await this.check();
     const deposit = t.kind === "Deposit";
     const amount = BigInt(t.amount) * unit;
@@ -261,6 +286,7 @@ export class Hinkal {
       );
       if ((await usdt.balanceOf(this.owner)) < amount)
         throw Error("Insufficient public USDT on BNB Chain.");
+      await reservePayment();
       if ((await usdt.allowance(this.owner, pool)) < amount) {
         const approval = await usdt.approve(pool, amount);
         await approval.wait();
@@ -284,6 +310,11 @@ export class Hinkal {
     );
     await this.check();
     if (!deposit) {
+      if (Date.now() - q.at > 60000)
+        throw Error("Quote expired. Review again.");
+      // A declined signature cannot leave a locked commission. Still require
+      // a successful version-checked reservation before releasing a signature.
+      await reservePayment();
       if (Date.now() - q.at > 60000)
         throw Error("Quote expired. Review again.");
       broadcasting();

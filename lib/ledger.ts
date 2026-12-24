@@ -19,6 +19,7 @@ export type Entry = {
   fee: number;
   at: number;
   hash?: string;
+  failure?: string;
   events?: string[];
   breakdown?: string;
   invoice?: string;

@@ -3,6 +3,10 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { getAddress, verifyMessage } from "ethers";
 import { setup, type WorkspaceStore } from "../../../lib/workspace-store";
+import {
+  recoverablePayout,
+  releaseUnsigned,
+} from "../../../lib/payout-recovery";
 let store: Promise<WorkspaceStore> | undefined;
 function database() {
   if (!store)
@@ -56,7 +60,7 @@ export async function POST(req: NextRequest) {
   try {
     const raw = await req.text();
     if (raw.length > 2000000) return fail(413);
-    const { op, owner, signature, book } = JSON.parse(raw);
+    const { op, owner, signature, book, reference, version } = JSON.parse(raw);
     const run = await database().catch(() => null);
     if (!run)
       return NextResponse.json(
@@ -107,10 +111,22 @@ export async function POST(req: NextRequest) {
       const id = random();
       const book = await run.load(wallet);
       await run.issue(digest(id), wallet, now + 3600000);
-      return respond(book, id, 3600);
+      return respond(
+        { ...book, recoveryId: recoverablePayout(wallet, book) },
+        id,
+        3600,
+      );
     }
-    if (op !== "save" || !owner || (await run.session(key)) !== owner)
-      return fail();
+    if (!owner || (await run.session(key)) !== owner) return fail();
+    if (op === "reload") return NextResponse.json(await run.load(owner));
+    if (op === "releaseUnsigned") {
+      const current = await run.load(owner);
+      if (current.version !== version) return fail(409);
+      const released = releaseUnsigned(owner, current, reference);
+      if (!released || !(await run.save(owner, released))) return fail(409);
+      return NextResponse.json({ ...released, version: version + 1 });
+    }
+    if (op !== "save") return fail();
     if (
       !Number.isSafeInteger(book.version) ||
       !["entries", "events", "partners", "invoices"].every((k) =>

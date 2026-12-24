@@ -116,6 +116,7 @@ test("per-operation body is signed and sent without session header, using a mock
       example().entries[0],
       { flat: "1100", bps: 10, at: Date.now() },
       () => broadcasts++,
+      async () => {},
     );
     assert.equal(result, simulatedHash);
     assert.equal(broadcasts, 1);
