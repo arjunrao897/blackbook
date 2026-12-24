@@ -66,7 +66,14 @@ export const unit = 10n ** 16n;
 export const incoming = (t: Entry) =>
   t.kind === "Deposit" || t.kind === "Invoice";
 export function address(s: string) {
-  const a = getAddress(s.trim());
+  let a: string;
+  try {
+    a = getAddress(s.trim());
+  } catch {
+    throw Error(
+      "Enter a valid BNB Smart Chain wallet address. Copy the full address starting with 0x and check the capitalization.",
+    );
+  }
   if (a === ZeroAddress || a === token)
     throw Error("Choose a valid recipient wallet.");
   return a;

@@ -201,6 +201,9 @@ aside {
 aside .brand {
   padding: 25px 10px 26px;
 }
+.close-sidebar {
+  display: none;
+}
 .brand svg {
   width: 29px;
   height: 29px;
@@ -580,6 +583,9 @@ main {
   background: #6fb69511;
 }
 .tip {
+  width: max-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   position: absolute;
   pointer-events: none;
   background: #193d35;
@@ -589,7 +595,6 @@ main {
   border-radius: 10px;
   font-size: 12px;
   top: 4px;
-  white-space: nowrap;
 }
 .title,
 .tools,
@@ -840,6 +845,47 @@ label {
   border: none;
   padding-bottom: 5px;
 }
+.review .line + .line,
+.review .line + .line strong {
+  color: #526760;
+  font-size: 12px;
+  font-weight: 450;
+}
+.event-preview {
+  margin: 10px 0 0;
+  padding: 0 12px;
+  max-height: min(30dvh, 230px);
+  overflow: auto;
+  list-style: none;
+  background: #f7faf9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.event-preview li {
+  padding: 10px 0;
+}
+.event-preview li + li {
+  border-top: 1px solid var(--line);
+}
+.event-preview b {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.event-preview small {
+  color: #526760;
+  margin-top: 3px;
+}
+.reset-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px;
+}
+.reset-actions button:last-child {
+  color: #a13126;
+  border-color: #ecc6c2;
+}
 .dialog .line span {
   overflow-wrap: anywhere;
 }
@@ -1000,6 +1046,14 @@ pre {
   .reveal {
     display: flex;
     width: 245px;
+  }
+  .close-sidebar {
+    display: flex;
+    flex: 0 0 44px;
+    height: 44px;
+  }
+  aside .brand {
+    padding-right: 0;
   }
   .backdrop {
     z-index: 5;

@@ -790,7 +790,16 @@ export default function Home() {
   );
   const side = (
     <>
-      <Brand />
+      <div className="between">
+        <Brand />
+        <button
+          aria-label="Close sidebar"
+          className="icon close-sidebar"
+          onClick={() => toggle(false)}
+        >
+          <X />
+        </button>
+      </div>
       <button className="workspace" onClick={() => open("Workspace")}>
         <span className="company">M</span>
         <span>{b.name}</span>
@@ -1320,13 +1329,22 @@ export default function Home() {
                   Replace all demo records in this browser with the original
                   sample data?
                 </p>
-                <button
-                  onClick={() =>
-                    save({ ...example(), version: b.version }, "Demo restored.")
-                  }
-                >
-                  Reset demo data
-                </button>
+                <div className="reset-actions">
+                  <button onClick={() => open("")} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      save(
+                        { ...example(), version: b.version },
+                        "Demo restored.",
+                      )
+                    }
+                  >
+                    Reset demo data
+                  </button>
+                </div>
               </>
             )}
             {modal === "Help center" && (
@@ -1494,13 +1512,26 @@ export default function Home() {
                 {draft.map((t) => (
                   <div className="review" key={t.id}>
                     <Line label={t.name}>{money(t.amount)} USDT</Line>
+                    {t.kind === "Payout" && (
+                      <Line label="Estimated payout fee">
+                        {money(t.fee)} USDT
+                      </Line>
+                    )}
                     <code>{t.address}</code>
                   </div>
                 ))}
                 <Line label={deposit ? "Shield amount" : "Recipients receive"}>
                   {money(net)} USDT
                 </Line>
-                <Line label="Estimated fee">{money(fees)} USDT</Line>
+                <Line
+                  label={
+                    draft[0].kind === "Payout"
+                      ? "Total estimated fees"
+                      : "Estimated fee"
+                  }
+                >
+                  {money(fees)} USDT
+                </Line>
                 <Line label={deposit ? "Deposit total" : "Estimated debit"}>
                   {money(net + fees)} USDT
                 </Line>
@@ -1675,7 +1706,8 @@ export default function Home() {
                 {preview && (
                   <>
                     <p>
-                      {preview.rows.length} valid events ·{" "}
+                      {preview.rows.length} valid{" "}
+                      {preview.rows.length === 1 ? "event" : "events"} ·{" "}
                       {money(preview.rows.reduce((a, r) => a + r.share, 0))}{" "}
                       USDT in commissions
                     </p>
@@ -1684,6 +1716,32 @@ export default function Home() {
                         {s}
                       </p>
                     ))}
+                    {!!preview.rows.length && (
+                      <section aria-label="Commission calculations">
+                        <h3>Commission per event</h3>
+                        <p>Each share rounds down to the nearest cent.</p>
+                        <ul
+                          className="event-preview"
+                          tabIndex={0}
+                          aria-label="Fee events"
+                        >
+                          {preview.rows.map((row) => (
+                            <li key={row.id}>
+                              <div className="between">
+                                <strong>
+                                  {row.partner} · {row.id}
+                                </strong>
+                                <b>{money(row.share)} USDT</b>
+                              </div>
+                              <small>
+                                ({money(row.fees)} − {money(row.reversal)}) ×{" "}
+                                {row.rate / 100}%
+                              </small>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
                   </>
                 )}
                 <button

@@ -250,13 +250,16 @@ export function Chart({ entries, hide }: { entries: Entry[]; hide: boolean }) {
         {hover !== null && !hide && (
           <div
             className="tip"
-            style={{ left: Math.min(60, (hover * 100) / range) + "%" }}
+            style={{
+              left: ((hover + 0.5) * 100) / range + "%",
+              transform: `translateX(-${((hover + 0.5) * 100) / range}%)`,
+            }}
           >
             {days[hover].label}
             <br />
-            In &nbsp; {usd(days[hover].values[0])}
+            In &nbsp; {usd(days[hover].values[0])} USDT
             <br />
-            Out {usd(days[hover].values[1])}
+            Out {usd(days[hover].values[1])} USDT
           </div>
         )}
       </div>
