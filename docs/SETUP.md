@@ -16,7 +16,7 @@ Use Node.js 24, npm and a modern browser. Run `npm ci`, then `npm run dev`. For 
 
 The shared demo is [blackbook-iota.vercel.app](https://blackbook-iota.vercel.app). It uses a dedicated Next.js project on Node.js 24 and private Vercel Blob storage in iad1. The production deployment uses the two public Turnkey settings and a production-only Blob connection with short-lived OIDC credentials. Vercel deployments are managed separately from GitHub. Verify the deployed revision before using a new feature.
 
-For a new deployment, set the public Turnkey variables before building. Connect a dedicated private Blob store to expose BLOB_STORE_ID on the server, or provide a dedicated PostgreSQL connection via DATABASE_URL. Use only one of the two. Switching storage requires migrating business records and reconciling pending payments first. A Vercel deployment with missing or inaccessible storage keeps the demo usable and disables live sign-in.
+For a new deployment, set the public Turnkey variables before building only if you want embedded wallets. Connect a dedicated private Blob store to expose BLOB_STORE_ID on the server, or provide a dedicated PostgreSQL connection via DATABASE_URL. Use only one of the two. Switching storage requires migrating business records and reconciling pending payments first. A Vercel deployment with missing or inaccessible storage keeps the demo usable and disables live sign-in.
 
 For an authorized test site, set BLACKBOOK_TEST_ORIGIN to the exact HTTPS origin. Run `npm run ready` to check storage and the Turnkey email and passkey controls without signing up. This test requires the browser to be able to open the URL. The API returns only storage connectivity and configuration flags. Run `npm run auth` to test wallet isolation, writes, version conflicts and reconnect and `npm run live-read` for Hinkal. Those two checks create test records. Run `node tests/chain-read.mjs` to check BNB RPC access, network ID, deployed Hinkal address, bytecode and USDT decimals from the test origin. They use random wallets without funds and send no payments. Use a stable origin for passkeys and test recovery before any deposit.
 
@@ -50,7 +50,7 @@ In the dedicated Blackbook organization, enable Auth Proxy under Embedded Wallet
 
 Run `npm run turnkey -- PUBLIC_AUTH_PROXY_CONFIG_ID` with the public UUID from the dashboard. You can append the expected public organization UUID as a second argument to check it independently. The helper uses the [Wallet Kit configuration endpoint](https://docs.turnkey.com/api-reference/auth-proxy/wallet-kit-config) to look up the organization and check for enabled providers. It fills in .env.local and refuses to overwrite a different organization. Rebuild and restart, then confirm Blackbook opens the same empty wallet across two sign-ins. Never supply a private key, OTP, seed phrase or signing API secret to this helper.
 
-See the [BNB Chain test budget](../MAINNET.md) before funding any wallet.
+Review the [mainnet costs and receipt checks](../MAINNET.md) before funding any wallet.
 
 ## Payment boundaries
 
@@ -81,6 +81,8 @@ A live invoice defaults to a public address. A Hinkal receive address can be req
 
 This is a single-owner prototype. Before using it for customer funds, review authorization, storage access, backups, request throttling, deposit calldata and wallet recovery with an independent security reviewer.
 
-## Reproduce the pitch
+## Reproduce the earlier demo walkthrough
 
-With the app running locally, run `node tests/walkthrough.mjs`. Chromium captures the fictional workspace. FFmpeg with libx264 generates a silent, captioned video in `test-results/blackbook.mp4`. The mainnet cards summarize the December 24 test. The script never requests a live signature.
+The [submission video](https://youtu.be/9NPKr5Zr0Bk) shows a real mainnet payment and follow-up checks. The [earlier silent walkthrough](blackbook-pitch.mp4) uses fictional dashboard data.
+
+With the app running locally, run `node tests/walkthrough.mjs`. Chromium captures the fictional workspace. FFmpeg with libx264 generates a silent, captioned video in `test-results/blackbook.mp4`. The mainnet cards summarize the first funded test on December 24. The script never requests a live signature.

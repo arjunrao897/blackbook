@@ -1,36 +1,59 @@
-# Blackbook mainnet test
+# Blackbook mainnet evidence
 
-[Project overview](README.md) · [Live demo](https://blackbook-iota.vercel.app) · [Inspect the private payout](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12)
+[Project overview](README.md) · [Mainnet video](https://youtu.be/9NPKr5Zr0Bk) · [Try the app](https://blackbook-iota.vercel.app)
 
-## What was tested
+On December 24, 2026, we ran two independent payout tests using two controlled MetaMask accounts on BNB Smart Chain (chain ID 56). Each run used a distinct sample fee event and real USDT. The two payouts have different receipts and relay fees.
 
-On December 24, 2026, a trading platform and an affiliate used two separate, controlled MetaMask accounts on BNB Smart Chain (56). Both started with zero private USDT. The trading fees were synthetic. The approval, deposit, payout and withdrawal were real transactions.
+| Run | Hinkal payout on BscScan | Public relay fee in USDT | Affiliate private balance shown in Blackbook |
+| --- | --- | ---: | --- |
+| [Recorded demo](https://youtu.be/9NPKr5Zr0Bk?t=78) | [Block 141182402](https://bscscan.com/tx/0x0bf73acb19c2029e51e23963c29b23614a63da6327b058c0222068563f022fe8) | 0.0226800273241819 | 0.47 → 1.97 USDT |
+| First funded test | [Block 141165225](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) | 0.022539090924559671 | 0.00 → 1.50 USDT |
 
-The platform registered a verified affiliate with a 10% commission. The [test CSV](examples/mainnet-test.csv) contained one event with 15.00 USDT in fees and no reversal. Blackbook calculated a **1.50 USDT** commission. The operator chose the individual payout, reviewed the fee and signed the Hinkal transfer. The same CSV could not be imported a second time.
+## Check the public receipts
+
+Open either transaction and inspect the token transfers. Both transactions succeeded. Each shows a single USDT transfer from the [Hinkal contract](https://bscscan.com/address/0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4) to the relayer. That transfer pays the relay fee. The commission does not appear as a public USDT transfer.
+
+For a read-only check, use Node.js 24 in the repository root. No wallet, account or signing key is required.
+
+```sh
+npm ci
+node scripts/verify-payout.mjs
+```
+
+The [verification script](scripts/verify-payout.mjs) checks chain ID 56, transaction hashes, block numbers, success status, the Hinkal destination and method, zero native value, and the direction and exact amount of each [USDT](https://bscscan.com/token/0x55d398326f99059fF775485246999027B3197955) fee. It prints one line per payout. Set `BSC_RPC_URL` to another BNB Smart Chain mainnet RPC if the default provider is unavailable.
+
+**What requires a wallet check.** The receipt alone cannot establish the affiliate’s identity or the private amount. We checked the private credit in the affiliate wallet. [Watch the balance change](https://youtu.be/9NPKr5Zr0Bk?t=88). We also compared both known wallet addresses with each payout’s calldata and logs. Neither address appeared literally. This comparison is separate from the public script, which needs no wallet addresses.
+
+Funding and withdrawal endpoints remain public. Timing, repeated amounts and information shared off-chain can reveal relationships. We omit the deposit and withdrawal hashes here to avoid linking the two accounts.
+
+## How the recorded payment was reconciled
+
+The [reconciliation sequence](https://youtu.be/9NPKr5Zr0Bk?t=111) shows the owner matching the original payout after the workspace lacked its transaction hash. Blackbook reserves the commission during review. The owner checks the original transaction, separately confirms the recipient’s private credit and records the match. This updates the ledger without issuing another payment.
+
+The [automated reconciliation test](tests/match.mjs) uses a disposable local workspace, simulated private balances and the two real receipts above. It rejects the earlier receipt for the later payout, checks the matching fee and verifies the offline export excludes identifying fields. Run `npm run build` and then `node tests/match.mjs` with Chromium and RPC access. See [testing instructions](docs/SETUP.md).
+
+<details>
+<summary>View the privacy report from the local test with the recorded mainnet receipt</summary>
+
+The commission comes from the test ledger. The fee and block come from the public receipt. The screenshot illustrates the in-app report before redaction.
+
+![Blackbook privacy report with a 1.50 USDT sample commission and the verified relay fee from block 141182402](docs/privacy-report.png)
+
+</details>
+
+## First funded test
+
+The platform registered a verified affiliate with a 10% commission. The [test CSV](examples/mainnet-test.csv) contains one event with 15.00 USDT in fees and no reversal. Blackbook calculated a **1.50 USDT** commission. The operator chose the individual payout, reviewed the fee and signed the Hinkal transfer. The same CSV could not be imported a second time.
 
 | Step | Evidence | Result |
 | --- | --- | --- |
 | Approve | BEP-20 approval receipt | Exact allowance of 2.00 USDT to the Hinkal contract |
 | Shield | Deposit receipt and treasury wallet | 2.00 USDT private credit, no remaining allowance |
 | Pay | [Relayed transaction in block 141165225](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) | Successful contract call, one public USDT transfer for the relayer fee |
-| Reconcile | Affiliate reconnected and refreshed the Hinkal balance | 0.00 → 1.50 USDT private, with no public USDT credit at this point |
+| Verify credit | Affiliate reconnected and refreshed the Hinkal balance | 0.00 → 1.50 USDT private, with no public USDT credit at this point |
 | Withdraw | Withdrawal receipt and affiliate wallet | 1.00 USDT public credit, with zero BNB in the affiliate wallet |
 
-## Check the public receipt
-
-With Node.js 24 and dependencies installed, run the following command. It only reads the public chain and requires no wallet or account.
-
-```sh
-node scripts/verify-payout.mjs
-```
-
-The [verification script](scripts/verify-payout.mjs) checks chain ID, block, transaction status, the [Hinkal contract](https://bscscan.com/address/0x7cb60446d7635C68EDf1c568cac74A1f98c1Cfa4) and the single [USDT](https://bscscan.com/token/0x55d398326f99059fF775485246999027B3197955) transfer from that contract to the relayer. Set `BSC_RPC_URL` to use a different BNB Chain RPC provider.
-
-The public receipt does **not** identify the affiliate or establish the private credit amount. During the test we compared the known wallet addresses with the payout input and event logs. Neither appeared as a literal address. We independently checked the recipient's private balance through Blackbook. This is evidence for one transaction, not a guarantee against inference from timing or other information.
-
-The deposit and withdrawal are public. We keep their hashes and the test account addresses separate from the public payout report to avoid mapping the two wallets to one another.
-
-## Cost and reconciliation
+### Cost and balance check for the first run
 
 | Cost | Paid by | Measured amount |
 | --- | --- | ---: |

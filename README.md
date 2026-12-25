@@ -2,79 +2,73 @@
 
 **Private USDT affiliate payouts for trading platforms on BNB Smart Chain.**
 
-[Try the demo](https://blackbook-iota.vercel.app) · [Watch the 77-second pitch](https://github.com/arjunrao897/blackbook/raw/refs/heads/main/docs/blackbook-pitch.mp4) · [Inspect the payout on BscScan](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) · [Mainnet results](MAINNET.md)
+[Watch the mainnet demo](https://youtu.be/9NPKr5Zr0Bk) · [Try Blackbook](https://blackbook-iota.vercel.app) · [Read the X introduction](https://x.com/useblackbook/status/2136133818528751856) · [Source code](https://github.com/arjunrao897/blackbook)
 
-A trading platform needs a record of how it calculated each commission. Paying affiliates directly from a public treasury can also give competitors a map of its partner network. Blackbook keeps the calculation in the platform’s workspace and settles the commission through the Hinkal API.
+A trading platform needs to explain every commission to its finance team. Paying affiliates directly from a public treasury lets competitors follow the same payments, identify recurring partners and estimate their earnings. Blackbook keeps the calculation in the platform’s workspace and uses the **Hinkal API** to settle the payout privately.
 
-Built for the **Hinkal · Private Transactions on BNB Chain** track of the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon).
+In the recorded mainnet run, the affiliate’s private balance rose by **1.50 USDT**. The [public payout receipt](https://bscscan.com/tx/0x0bf73acb19c2029e51e23963c29b23614a63da6327b058c0222068563f022fe8) shows a single USDT transfer of **0.0226800273241819 USDT** from Hinkal to the relayer. We verified the credit separately in the affiliate wallet.
 
-![Blackbook demo dashboard with a fictional treasury, cash flow and recent partner transactions](docs/dashboard.png)
+Built for [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) · **Hinkal — Private Transactions on BNB Chain**
+
+## Follow the mainnet payment
+
+We controlled both MetaMask accounts on **BNB Smart Chain mainnet (chain ID 56)**. We used sample trading fees and real BEP-20 USDT. The video combines the funded payment with a separate commission preview and a later review of the original receipt.
+
+| In the video | What to check |
+| --- | --- |
+| [00:00 · The business problem](https://youtu.be/9NPKr5Zr0Bk?t=0) | Compare what the affiliate received with what a competitor can see on the explorer. |
+| [00:22 · Fund the treasury](https://youtu.be/9NPKr5Zr0Bk?t=22) | A **2.00 USDT** public-to-private deposit increases the displayed private balance from 0.47 to 2.47 USDT. |
+| [00:36 · Calculate the commission](https://youtu.be/9NPKr5Zr0Bk?t=36) | The operator verifies the destination and imports a fee report. **(15.00 − 0.00) × 10% = 1.50 USDT**. Blackbook rejects the duplicate event and carries fractional cents forward. |
+| [01:09 · Pay privately](https://youtu.be/9NPKr5Zr0Bk?t=69) | The platform covers the relay fee. The affiliate’s displayed private balance rises from **0.47 to 1.97 USDT**. Public USDT stays unchanged. |
+| [01:39 · Withdraw](https://youtu.be/9NPKr5Zr0Bk?t=99) | The affiliate withdraws **1.00 USDT** to a public address while holding **zero BNB**. The relayer charges USDT. |
+| [01:51 · Recover a missing receipt](https://youtu.be/9NPKr5Zr0Bk?t=111) | The commission stays reserved. The owner checks the original relay and private credit, then matches the payment without sending funds again. |
+| [02:11 · Share a privacy report](https://youtu.be/9NPKr5Zr0Bk?t=131) | Compare the internal commission with the public fee, then export a redacted explanation of what each party sees. |
+
+The [mainnet report](MAINNET.md) separates the recorded payout in block **141182402** from the earlier funded test in block **141165225**. You can [verify both receipts](MAINNET.md#check-the-public-receipts) with a read-only script and no wallet.
 
 ## Try a payout without a wallet
 
-The [live app](https://blackbook-iota.vercel.app) opens in **Demo mode**. The sample records live in your browser. These steps use simulated balances and require no signatures.
+The [live app](https://blackbook-iota.vercel.app) opens in **Demo mode**. The dashboard below contains fictional data. Demo records stay in your browser and no funds move.
 
-1. Open **Payouts → Import fees**. Enter a source such as `December trading fees` and paste the [example CSV](examples/demo-fees.csv) into **CSV preview**.
+1. Open **Payouts → Import fees**. Enter `December trading fees` under **Source and period** and paste the [example CSV](examples/demo-fees.csv) into **CSV preview**.
 
    ```csv
    event_id,partner_id,fees,reversals
    bb-demo-001,prism,15.00,0.00
    ```
 
-2. Check that Prism Finance earns **1.50 USDT** at its 10% rate. Select **Import events**.
-3. Open **Prism Finance → Review payout**. Check the destination, commission and estimated fee, then select **Confirm demo payment**.
-4. Open the new payout in **Transactions** to inspect the calculation. Choose **Privacy report → Download redacted report** for an offline, shareable explanation of who sees what. Return to **Payouts** and import the same file again. Blackbook flags the duplicate and blocks the import.
+2. Check the **1.50 USDT** commission at 10% and select **Import events**.
+3. Select **Prism Finance → Review payout** for the individual payment. The demo shows a 0.03 USDT estimated fee and a 1.53 USDT estimated debit. Choose **Confirm demo payment**.
+4. Open the new payout in **Transactions**. Find `bb-demo-001` on the receipt and choose **Privacy report → Download redacted report**.
+5. Return to **Payouts** and import the same CSV again. Blackbook flags the duplicate and disables the import. **Settings → Reset demo** restores the sample workspace.
 
-**Settings → Reset demo** restores the original sample data. Use **Demo mode → Connect browser wallet** only if you intend to switch to a separate mainnet workspace.
-
-## What happened on mainnet
-
-On **December 24, 2026**, two controlled MetaMask accounts completed the full affiliate flow on BNB Smart Chain, chain ID **56**. We used [synthetic fee data](examples/mainnet-test.csv) and settled in **real BEP-20 USDT**. The affiliate began with zero BNB.
-
-| Step | Observed result |
-| --- | --- |
-| Treasury deposit | Approved exactly 2.00 USDT and shielded 2.00 USDT through Hinkal. Remaining allowance was zero. |
-| Commission calculation | 15.00 USDT in trading fees, zero reversals and a 10% share produced one 1.50 USDT commission. |
-| [Private payout](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) | The affiliate’s private balance rose from 0.00 to **1.50 USDT**. The treasury’s outstanding commission returned to zero. |
-| Duplicate protection | Reimporting the same event produced `Row 2 · Duplicate event ID.` |
-| Public withdrawal | The affiliate received **1.00 USDT** publicly and still held zero BNB. |
-
-**Measured cost for this run** was **0.0000465426 BNB** in approval and deposit gas, plus **0.044579 USDT** in combined Hinkal relay fees. MetaMask handled signing without Turnkey. Fees vary with the network and quote.
-
-The [payout transaction](https://bscscan.com/tx/0xd721a2d4651835524e464b5c78897527f05bc9d8184fbe43d1811830de59bc12) shows the relayer calling Hinkal. Neither test wallet address appeared in its input or logs. The public receipt verifies execution. We verified the **1.50 USDT** credit separately by reconnecting the recipient wallet and checking its private balance. [See the calculation and evidence limits](MAINNET.md).
+![Blackbook in Demo mode showing a fictional treasury, cash flow and recent payments](docs/dashboard.png)
 
 ## What stays private
 
 | Observer | What they can see |
 | --- | --- |
-| Public chain observer | The deposit account and amount, the relayer’s interaction with Hinkal, relay fees, timing, and the public withdrawal recipient and amount. The private payout hides the direct wallet link and commission amount. |
-| Trading platform | Partner identity, verified destination, agreed rate, source events, payment records and receipts. |
-| Affiliate | Their private balance and any statement the platform shares with them. |
-| Workspace administrators | The off-chain records stored by the application. Access to the database and exported reports requires protection. |
+| Public chain observer | The deposit account and amount, Hinkal call, relayer, fee, time and public withdrawal destination and amount. The private payout shields the direct wallet link and commission amount. |
+| Trading platform | Affiliate identity, wallet, agreed rate, source events, calculation, payment status and receipts. |
+| Affiliate | Their private balance and any statement the platform shares. |
+| Hinkal API | The client sends the signed operation, including the recipient and amount for a transfer, to Hinkal for processing. |
+| Database administrators | Stored off-chain business records, including partner addresses and fee events. |
 
-Timing and distinctive amounts can still suggest relationships. We omit the deposit and withdrawal links from this public report because publishing them together would identify both test wallets.
+Timing, distinctive amounts and shared records can still reveal relationships. A public receipt alone cannot establish who received the private payment or how much. The offline HTML report omits names, addresses, amounts, dates, identifiers and transaction links. Treat printed receipts and CSV exports as sensitive.
 
-## How it works
+## How Blackbook works
 
-- **Partner controls.** A wallet change puts the partner on hold until the operator verifies it again. Verification is an operator attestation.
-- **Commission ledger.** Each event saves its rate at import. Blackbook accepts up to 18 decimal places for fees and reversals. It accumulates `(fees − reversals) × rate` exactly per partner. Whole cents are payable, and smaller fractions carry forward across files and payouts. At 10%, 100 fees of 0.19 USDT and one fee of 19.00 USDT both earn **1.90 USDT**. Earlier entries keep their booked values. A single invalid row blocks the whole file.
-- **Hinkal settlement.** The wallet authorizes a session and signs individual operations. Blackbook uses Hinkal’s deposit, private transfer and withdrawal endpoints. Batch payouts run sequentially and can partially settle.
-- **Reconciliation.** **Refresh** reloads the saved ledger and checks known transactions for three confirmations. A lost response leaves the commission reserved. **Transactions → Review pending → Reconcile payout** checks the original hash against a successful Hinkal call, timing, network and USDT relay fee. The operator must also verify the affiliate’s private credit. This matches an existing payout without signing or sending another payment.
-- **Privacy reports.** Open any payout to compare the internal commission with the public evidence. A verified mainnet report shows the actual relay fee and block. The offline HTML export omits amounts, addresses, dates, event IDs and transaction links. It describes privacy boundaries and cannot prove private receipt.
-
-| Implementation | Source |
+| Stage | Implementation |
 | --- | --- |
-| Dashboard, partners, CSV preview, payouts, invoices and receipts | [Next.js interface](app/page.tsx) |
-| Fee calculations, holds and duplicate checks | [Ledger](lib/ledger.ts) · [Exact commissions](lib/commission.ts) |
-| Wallet connection, Hinkal sessions, quotes and signed operations | [Wallet integration](lib/wallet.ts) |
-| Wallet authentication and versioned storage | [Workspace API](app/api/book/route.ts) · [Storage adapters](lib/workspace-store.ts) |
-| Conflict handling and restricted recovery | [Settlement](lib/settlement.ts) · [Recovery checks](lib/payout-recovery.ts) |
-| Reconcile missing hashes and verify public receipts | [Matching rules](lib/reconciliation.ts) · [Receipt verifier](lib/receipt.ts) |
-| Visibility and redacted exports | [Privacy report](app/privacy-report.tsx) · [Redaction](lib/privacy-report.ts) |
+| Calculate | The [ledger](lib/ledger.ts) snapshots the rate at import, rejects duplicate IDs and holds changed destinations for operator verification. [Integer arithmetic](lib/commission.ts) preserves each partner’s fractional earnings across imports and payouts. Two 0.06 USDT fees at 10% earn 0.012 USDT, with 0.01 payable and 0.002 carried forward. |
+| Authorize | The [wallet client](lib/wallet.ts) opens a Hinkal session, reads private balances and obtains fee quotes. The owner signs each operation. The client uses Hinkal’s [deposit](https://hinkal.io/docs/hinkal-api-api-reference-deposit), [transfer](https://hinkal.io/docs/hinkal-api-api-reference-transfer) and [withdrawal](https://hinkal.io/docs/hinkal-api-api-reference-withdraw) endpoints. |
+| Settle | The [workspace API](app/api/book/route.ts) and [storage adapters](lib/workspace-store.ts) enforce versioned writes. [Settlement](lib/settlement.ts) reserves a signed payout before relay. Batch payments run sequentially and may partially settle. |
+| Reconcile | [Receipt checks](lib/receipt.ts) require three confirmations, the correct network, Hinkal call, time window and relay fee. [Matching rules](lib/reconciliation.ts) require the owner to confirm the private credit separately. Leave uncertain payouts reserved. |
+| Report | The [interface](app/page.tsx) connects fee events to payout receipts. The [privacy report](app/privacy-report.tsx) distinguishes the commission from the verified public fee. The [export](lib/privacy-report.ts) uses fixed text to keep identifying fields out of the file. |
 
 ## Run locally
 
-Use **Node.js 24** and npm. Demo mode needs no API key, database setup or funded wallet.
+Use **Node.js 24** and npm. Demo mode needs no credentials, hosted database or funded wallet.
 
 ```sh
 git clone https://github.com/arjunrao897/blackbook.git
@@ -83,10 +77,6 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Run `npm test`, `npm run check` and `npm run build` to verify the code. See [setup and testing](docs/SETUP.md) for browser tests, storage, deployment and optional embedded wallets.
+Open [localhost:3000](http://localhost:3000). To verify a fresh checkout, run `npm test`, `npm run check` and `npm run build`. See [setup and testing](docs/SETUP.md) for browser tests, storage and wallet configuration.
 
-## Current scope
-
-Blackbook is a hackathon prototype. Trading data comes from CSV exports. Live exchange ingestion and multi-user approvals are outside this build. The mainnet run used **MetaMask**. Turnkey email and passkey sign-in are optional and depend on the organization’s signing quota.
-
-The funded test above used an earlier release. The reconciliation changes were tested against existing public receipts with a disposable local ledger and simulated private wallet access. The application has not undergone an independent security audit.
+**Scope.** Blackbook is a single-owner hackathon prototype with CSV imports. Wallet verification is an operator attestation. Live exchange ingestion and multi-user approvals are outside this build. The funded runs used MetaMask. Optional Turnkey sign-in depends on provider configuration and signing quota. The application has not undergone an independent security audit.

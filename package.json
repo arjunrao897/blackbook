@@ -7,7 +7,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "check": "tsc --noEmit",
+    "check": "next typegen && tsc --noEmit",
     "ui": "node tests/workflows.mjs && node tests/visual.mjs",
     "auth": "node tests/auth.mjs",
     "live-read": "node tests/browser-read.mjs",
